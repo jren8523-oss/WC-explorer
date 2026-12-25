@@ -11,7 +11,7 @@ const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PLUGIN_ROOT = path.join(ROOT, 'plugin');
 const SERVER_ENTRY = path.join(PLUGIN_ROOT, 'miniapp', 'node', 'server.mjs');
 const HOST = '127.0.0.1';
-const NO_OPEN = process.argv.includes('--no-open') || process.env.MPF_NO_OPEN === '1';
+const NO_OPEN = process.argv.includes('--no-open') || process.env.WCE_NO_OPEN === '1';
 
 const logger = {
   info: (...args) => console.log('[info]', ...args),
@@ -20,9 +20,9 @@ const logger = {
 };
 
 function defaultDataDir() {
-  if (process.env.MPF_DATA_DIR) return path.resolve(process.env.MPF_DATA_DIR);
+  if (process.env.WCE_DATA_DIR) return path.resolve(process.env.WCE_DATA_DIR);
   const base = process.env.LOCALAPPDATA || process.env.APPDATA || path.join(os.homedir(), '.local', 'share');
-  return path.join(base, 'wechat-mp-fetcher');
+  return path.join(base, 'wc-explorer');
 }
 
 function findFreePort() {

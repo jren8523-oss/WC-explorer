@@ -3,6 +3,7 @@ import { existsSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { AppError, sleep } from './util.mjs';
+import { READER_HOST, READER_ORIGIN } from './endpoints.mjs';
 
 function findExecutable() {
   const candidates = [];
@@ -20,7 +21,7 @@ function findExecutable() {
   return '';
 }
 
-const DEFAULT_SESSION = 'wechat-mp-fetcher';
+const DEFAULT_SESSION = 'wc-explorer';
 
 export class BrowserClient {
   constructor({ getSession, logger }) {
@@ -128,20 +129,20 @@ export class BrowserClient {
     return this.runCli(['goto', url], 30000);
   }
 
-  async ensureWereadPage() {
+  async ensureReaderPage() {
     let host = '';
     try { host = String(await this.rawEval("location.host", 10000)); } catch { host = ''; }
-    if (host === 'weread.qq.com') return;
+    if (host === READER_HOST) return;
     try {
-      await this.goto('https://weread.qq.com/');
+      await this.goto(READER_ORIGIN);
     } catch {
-      try { await this.runCli(['open', 'https://weread.qq.com/'], 30000); }
-      catch { throw new AppError('BROWSER_EVAL_FAILED', '无法打开微信读书页面，请稍后重试', 502); }
+      try { await this.runCli(['open', READER_ORIGIN], 30000); }
+      catch { throw new AppError('BROWSER_EVAL_FAILED', '无法打开阅读平台页面，请稍后重试', 502); }
     }
     await sleep(4500);
     let host2 = '';
     try { host2 = String(await this.rawEval("location.host", 10000)); } catch { host2 = ''; }
-    if (host2 !== 'weread.qq.com') throw new AppError('BROWSER_EVAL_FAILED', '无法打开微信读书页面，请稍后重试', 502);
+    if (host2 !== READER_HOST) throw new AppError('BROWSER_EVAL_FAILED', '无法打开阅读平台页面，请稍后重试', 502);
   }
 
   dispose() {

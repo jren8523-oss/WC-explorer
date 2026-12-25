@@ -1,8 +1,9 @@
 import { AppError } from './util.mjs';
+import { CONTENT_HOST } from './endpoints.mjs';
 
-// 公众号模式：任意文章链接（长链 / 短链）→ bookId。逻辑移植自「公众号搜索」技能 resolve_bookid_from_url.py。
+// 来源模式：任意内容链接（长链 / 短链）→ bookId。
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36';
-const URL_RE = /https?:\/\/mp\.weixin\.qq\.com\/[A-Za-z0-9\-._~:/?#\[\]@!$&'()*+,;=%]+/i;
+const URL_RE = new RegExp('https?:\\/\\/' + CONTENT_HOST.replace(/\./g, '\\.') + '\\/[A-Za-z0-9\\-._~:/?#\\[\\]@!$&\'()*+,;=%]+', 'i');
 
 export function extractArticleUrl(text) {
   const s = String(text || '').trim();
@@ -65,7 +66,7 @@ function parseHtml(html) {
 
 export async function resolveBookIdFromUrl(input) {
   const url = extractArticleUrl(input);
-  if (!url) throw new AppError('NO_BIZ', '未能识别内容链接，请粘贴 mp.weixin.qq.com 的文章链接，或直接输入来源名称', 400);
+  if (!url) throw new AppError('NO_BIZ', '未能识别内容链接，请粘贴内容页链接，或直接输入来源名称', 400);
   const digits0 = decodeLongUrl(url);
   if (digits0) return { bookId: 'MP_WXS_' + digits0, name: '', via: 'long-url' };
   let html = '';

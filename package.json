@@ -1,8 +1,8 @@
 {
-  "name": "wechat-mp-fetcher",
+  "name": "wc-explorer",
   "version": "1.0.0",
   "private": true,
-  "description": "Local app to search and archive readable content via WeRead, save it as Markdown/TXT/HTML/JSON, or import it to IMA",
+  "description": "Local app to search and archive readable content, save it as Markdown/TXT/HTML/JSON, or import it to IMA",
   "type": "module",
   "license": "MIT",
   "author": "jren8523-oss",

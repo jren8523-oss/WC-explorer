@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "name": "wechat-mp-fetcher",
+  "name": "wc-explorer",
   "displayName": "文章搜索与整理",
   "version": "1.0.0",
   "description": "输入关键词或来源名称检索公开内容，勾选后按所选格式保存到本地，或导入到选定的 IMA 知识库。",

@@ -2,6 +2,7 @@ import { AppError, formatDateYmd, sleep, truncate } from './util.mjs';
 import { fetchArticleContent } from './content-fetch.mjs';
 import { extractArticleUrl, resolveBookIdFromUrl } from './bookid.mjs';
 import { ensureOutputDir, writeArticleFile } from './exporter.mjs';
+import { CONTENT_HOST } from './endpoints.mjs';
 
 function pickImportResult(results, url) {
   if (!results || typeof results !== 'object') return null;
@@ -15,10 +16,10 @@ function pickImportResult(results, url) {
 }
 
 export class Worker {
-  constructor({ store, settings, weread, ima, logger }) {
+  constructor({ store, settings, reader, ima, logger }) {
     this.store = store;
     this.settings = settings;
-    this.weread = weread;
+    this.reader = reader;
     this.ima = ima;
     this.logger = logger;
     this.stopped = false;
@@ -43,7 +44,7 @@ export class Worker {
     setImmediate(() => {
       this.loopScheduled = false;
       this.loop().catch(() => {
-        this.logger?.warn('wechat-mp-fetcher.worker.loop_error', {});
+        this.logger?.warn('wc-explorer.worker.loop_error', {});
       });
     });
   }
@@ -103,7 +104,7 @@ export class Worker {
       job.error = err instanceof AppError ? { code: err.code, message: err.message } : { code: 'INTERNAL', message: '处理失败，请稍后重试' };
       job.progress = { ...(job.progress || {}), message: job.error.message };
       this.store.saveJob(job);
-      this.logger?.warn('wechat-mp-fetcher.job.failed', { jobId: job.id, type: job.type, code: job.error.code });
+      this.logger?.warn('wc-explorer.job.failed', { jobId: job.id, type: job.type, code: job.error.code });
     } finally {
       this.currentAbort = null;
     }
@@ -113,7 +114,7 @@ export class Worker {
     if (job.params && job.params.mode === 'account') return this.runAccountSearch(job);
     job.progress = { phase: 'searching', done: 0, total: 0, current: '', failed: 0, message: '正在搜索…' };
     this.store.saveJob(job);
-    const res = await this.weread.searchAll(job.params.keyword);
+    const res = await this.reader.searchAll(job.params.keyword);
     if (this.stopped) return;
     if (this.isCancelled(job)) throw new AppError('CANCELED', '已取消', 200);
     const items = (res.items || []).map((it, i) => ({ i: i + 1, docId: it.docId, title: it.title, source: it.source, date: it.date, url: it.url, desc: it.desc }));
@@ -121,7 +122,7 @@ export class Worker {
     job.result = { keyword: job.params.keyword, total: items.length, fetchedAt: Date.now() };
     job.progress = { phase: 'done', done: items.length, total: items.length, current: '', failed: 0, message: '查询完成' };
     this.settings.updateLast({ lastSearchJobId: job.id });
-    this.logger?.info('wechat-mp-fetcher.search.done', { jobId: job.id, total: items.length });
+    this.logger?.info('wc-explorer.search.done', { jobId: job.id, total: items.length });
   }
 
   async runAccountSearch(job) {
@@ -134,16 +135,16 @@ export class Worker {
     if (articleUrl) {
       resolved = await resolveBookIdFromUrl(articleUrl);
     } else if (/^https?:\/\//i.test(query)) {
-      throw new AppError('NO_BIZ', '未能识别内容链接，请粘贴 mp.weixin.qq.com 的文章链接，或直接输入来源名称', 400);
+      throw new AppError('NO_BIZ', '未能识别内容链接，请粘贴内容页链接，或直接输入来源名称', 400);
     } else {
-      resolved = await this.weread.resolveAccountByName(query);
+      resolved = await this.reader.resolveAccountByName(query);
     }
     this.checkStopOrCancel(job);
     let label = String(resolved.name || '').trim();
-    if (!label || /mp\.weixin\.qq\.com/i.test(label) || /^https?:\/\//i.test(label)) label = '';
+    if (!label || label.toLowerCase().includes(CONTENT_HOST) || /^https?:\/\//i.test(label)) label = '';
     job.progress = { phase: 'listing', done: 0, total: 0, current: '', failed: 0, message: label ? '正在整理「' + truncate(label, 24) + '」的内容…' : '正在整理内容列表…' };
     this.store.saveJob(job);
-    const listRes = await this.weread.fetchAccountArticles(resolved.bookId);
+    const listRes = await this.reader.fetchAccountArticles(resolved.bookId);
     this.checkStopOrCancel(job);
     const articles = Array.isArray(listRes.articles) ? listRes.articles : [];
     if (!label) label = (articles[0] && articles[0].mp_name) || ('来源_' + String(resolved.bookId || '').replace(/^MP_WXS_/, ''));
@@ -158,7 +159,7 @@ export class Worker {
       job.progress = { phase: 'links', done: start, total: total, current: '', failed: linkFailed, message: '正在提取原文链接 ' + start + '/' + total };
       this.store.saveJob(job);
       try {
-        const got = await this.weread.extractAccountLinks(batch.map((a) => a.reviewId));
+        const got = await this.reader.extractAccountLinks(batch.map((a) => a.reviewId));
         for (const g of got) {
           if (g && g.reviewId && g.url) urlById.set(String(g.reviewId), String(g.url));
         }
@@ -186,11 +187,11 @@ export class Worker {
     job.progress = {
       phase: 'done', done: items.length, total: items.length, current: '', failed: items.length - withUrl,
       message: items.length
-        ? '已整理 ' + items.length + ' 篇文章' + (capped ? '（微信读书接口最多返回最近 100 篇）' : '') + (withUrl < items.length ? '（' + (items.length - withUrl) + ' 篇未取到原文链接）' : '')
+        ? '已整理 ' + items.length + ' 篇文章' + (capped ? '（阅读平台接口最多返回最近 100 篇）' : '') + (withUrl < items.length ? '（' + (items.length - withUrl) + ' 篇未取到原文链接）' : '')
         : '暂无可展示的内容',
     };
     this.settings.updateLast({ lastSearchJobId: job.id });
-    this.logger?.info('wechat-mp-fetcher.account.done', { jobId: job.id, total: items.length, withUrl: withUrl });
+    this.logger?.info('wc-explorer.account.done', { jobId: job.id, total: items.length, withUrl: withUrl });
   }
 
   async runAccountMore(job) {
@@ -210,7 +211,7 @@ export class Worker {
     let hasMore = false;
     for (let page = 0; page < 5 && newArticles.length < 100; page++) {
       this.checkStopOrCancel(job);
-      const res = await this.weread.fetchArticlePage(bookId, offset);
+      const res = await this.reader.fetchArticlePage(bookId, offset);
       offset += 20;
       const arr = res.articles || [];
       if (!arr.length) { hasMore = false; break; }
@@ -235,7 +236,7 @@ export class Worker {
       job.progress = { phase: 'links', done: start, total: total, current: '', failed: linkFailed, message: '正在提取原文链接 ' + start + '/' + total };
       this.store.saveJob(job);
       try {
-        const got = await this.weread.extractAccountLinks(batch.map((a) => a.reviewId));
+        const got = await this.reader.extractAccountLinks(batch.map((a) => a.reviewId));
         for (const g of got) { if (g && g.reviewId && g.url) urlById.set(String(g.reviewId), String(g.url)); }
       } catch (err) {
         if (this.stopped) return;
@@ -268,7 +269,7 @@ export class Worker {
         ? '已追加 ' + newArticles.length + ' 篇，共 ' + items.length + ' 篇' + (hasMore ? '，可继续加载更早文章' : '，已到该号最早文章')
         : (hasMore ? '没有取到新的文章，可稍后再试' : '已到该号最早文章'),
     };
-    this.logger?.info('wechat-mp-fetcher.account.more.done', { jobId: job.id, added: newArticles.length, total: items.length, hasMore: hasMore });
+    this.logger?.info('wc-explorer.account.more.done', { jobId: job.id, added: newArticles.length, total: items.length, hasMore: hasMore });
   }
 
   async runDownload(job) {
@@ -323,7 +324,7 @@ export class Worker {
     }
     job.result = { outDir: outDir, format: format, total: total, ok: okCount, failed: failures.length, failures: failures.slice(0, 200) };
     job.progress = { phase: 'done', done: total, total: total, current: '', failed: failures.length, message: failures.length ? '完成，失败 ' + failures.length + ' 篇' : '完成' };
-    this.logger?.info('wechat-mp-fetcher.download.done', { jobId: job.id, total: total, ok: okCount, failed: failures.length });
+    this.logger?.info('wc-explorer.download.done', { jobId: job.id, total: total, ok: okCount, failed: failures.length });
   }
 
   async runImaImport(job) {
@@ -375,6 +376,6 @@ export class Worker {
     job.result = { knowledgeBaseId: kbId, knowledgeBaseName: job.params.knowledgeBaseName || '', folderId: folderId, folderPath: folderPath, total: total, ok: okCount, failed: failed, items: details.slice(0, 500) };
     job.progress = { phase: 'done', done: total, total: total, current: '', failed: failed, message: failed ? '完成，失败 ' + failed + ' 篇' : '完成' };
     this.settings.updateLast({ lastKnowledgeBaseId: kbId, lastKnowledgeBaseName: job.params.knowledgeBaseName || '' });
-    this.logger?.info('wechat-mp-fetcher.ima.done', { jobId: job.id, total: total, ok: okCount, failed: failed });
+    this.logger?.info('wc-explorer.ima.done', { jobId: job.id, total: total, ok: okCount, failed: failed });
   }
 }

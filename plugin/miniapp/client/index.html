@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#ffffff">
   <title>文章搜索与整理</title>
   <script>
-    try { document.documentElement.dataset.theme = localStorage.getItem('mpf.theme') === 'dark' ? 'dark' : 'light'; }
+    try { document.documentElement.dataset.theme = localStorage.getItem('wce.theme') === 'dark' ? 'dark' : 'light'; }
     catch (e) { document.documentElement.dataset.theme = 'light'; }
   </script>
   <link rel="stylesheet" href="/styles.css">
@@ -103,20 +103,20 @@
     <footer class="foot">
       <span>保存到 <button id="rootLink" type="button" class="link-btn">下载目录</button></span>
       <span class="sep">·</span>
-      <span>搜索由微信读书提供</span>
+      <span>搜索由阅读平台提供</span>
     </footer>
   </div>
 
   <dialog id="loginDialog" class="modal" aria-labelledby="loginTitle">
     <div class="modal-head">
-      <h2 id="loginTitle">登录微信读书</h2>
+      <h2 id="loginTitle">登录阅读平台</h2>
       <button id="loginCloseBtn" type="button" class="icon-btn" aria-label="关闭">✕</button>
     </div>
     <div class="qr-wrap">
-      <img id="qrImg" alt="微信读书登录二维码" width="200" height="200" hidden>
+      <img id="qrImg" alt="阅读平台登录二维码" width="200" height="200" hidden>
       <div id="qrLoading" class="qr-loading">正在获取二维码…</div>
     </div>
-    <p id="loginHint" class="login-hint" role="status" aria-live="polite">请用微信扫一扫，并在手机上确认登录</p>
+    <p id="loginHint" class="login-hint" role="status" aria-live="polite">请用手机扫码，并在手机上确认登录</p>
     <p id="loginError" class="form-error" role="alert" hidden></p>
     <div class="modal-actions">
       <button id="qrRefreshBtn" type="button" class="secondary">刷新二维码</button>
@@ -163,17 +163,17 @@
       <p class="modal-desc">默认保存到「下载/文章归档」，可在此修改；每次下载会在其中新建「关键词_时间」或「来源名_时间」文件夹。</p>
     </section>
 
-    <section class="settings-section" aria-labelledby="settingsWereadTitle">
+    <section class="settings-section" aria-labelledby="settingsReaderTitle">
       <div class="settings-title-row">
-        <h3 id="settingsWereadTitle" class="settings-title">微信读书（搜索来源）</h3>
-        <span id="settingsWereadStatus" class="status-pill is-unknown" aria-live="polite">检查中…</span>
+        <h3 id="settingsReaderTitle" class="settings-title">阅读平台（搜索来源）</h3>
+        <span id="settingsReaderStatus" class="status-pill is-unknown" aria-live="polite">检查中…</span>
       </div>
-      <p class="modal-desc">搜索通过微信读书「搜一搜」完成（无需填写 API Key）：需安装 <code>agent-browser</code>（终端运行 <code>npm install -g agent-browser</code>）并扫码登录微信读书；每个用户需用自己的微信扫码一次，登录态保存在本机，之后无需重复扫码。</p>
+      <p class="modal-desc">搜索通过阅读平台的站内搜索完成（无需填写 API Key）：需安装 <code>agent-browser</code>（终端运行 <code>npm install -g agent-browser</code>）并扫码登录阅读平台；每个用户需用自己的手机扫码一次，登录态保存在本机，之后无需重复扫码。</p>
       <div class="cred-actions">
-        <button id="settingsWereadBtn" type="button" class="secondary">登录 / 检查状态</button>
-        <span id="settingsWereadMsg" class="test-result" role="status" aria-live="polite"></span>
+        <button id="settingsReaderBtn" type="button" class="secondary">登录 / 检查状态</button>
+        <span id="settingsReaderMsg" class="test-result" role="status" aria-live="polite"></span>
       </div>
-      <p id="settingsWereadError" class="form-error" role="alert" hidden></p>
+      <p id="settingsReaderError" class="form-error" role="alert" hidden></p>
     </section>
 
     <section class="settings-section" aria-labelledby="settingsImaTitle">

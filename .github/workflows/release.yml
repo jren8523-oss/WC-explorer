@@ -28,7 +28,7 @@ jobs:
           else
             VERSION="$(jq -r .version package.json)-dev"
           fi
-          NAME="wechat-mp-fetcher-${VERSION}"
+          NAME="wc-explorer-${VERSION}"
           ZIP="${NAME}.zip"
           # git archive 只打包已提交的文件；personal-data/、archive/、docs/、.env 等
           # 被 .gitignore 排除的内容不会进入压缩包。

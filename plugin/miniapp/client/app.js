@@ -11,7 +11,7 @@ const REASONS = {
   CANCELED: '已取消',
 };
 
-const THEME_KEY = 'mpf.theme';
+const THEME_KEY = 'wce.theme';
 
 function storedTheme() {
   try { return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light'; }
@@ -123,12 +123,12 @@ function renderLoginBadge() {
     badge.title = '';
   } else if (s === 'logged_in') {
     badge.classList.add('is-in');
-    badge.textContent = '微信读书已登录';
+    badge.textContent = '阅读平台已登录';
     badge.title = '点击重新检查登录状态';
   } else if (s === 'logged_out') {
     badge.classList.add('is-out');
     badge.textContent = '未登录 · 点击登录';
-    badge.title = '点击扫码登录微信读书';
+    badge.title = '点击扫码登录阅读平台';
   } else if (s === 'error') {
     badge.classList.add('is-error');
     badge.textContent = '浏览器不可用';
@@ -190,7 +190,7 @@ function startLoginPolling() {
         state.loginError = '';
         renderLoginBadge();
         $('loginHint').textContent = '登录成功';
-        if ($('settingsDialog').open) setWereadMsg('扫码登录成功，登录态已保存在本机', 'is-ok', 5000);
+        if ($('settingsDialog').open) setReaderMsg('扫码登录成功，登录态已保存在本机', 'is-ok', 5000);
         closeLoginDialog();
       }
     } catch (e) { /* 继续等待，二维码错误在 refreshQr 中提示 */ } finally {
@@ -235,13 +235,13 @@ async function refreshQr() {
     img.src = r.dataUrl;
     img.hidden = false;
     loading.hidden = true;
-    $('loginHint').textContent = '请用微信扫一扫，并在手机上确认登录';
+    $('loginHint').textContent = '请用手机扫码，并在手机上确认登录';
   } catch (e) {
     if (e.code === 'ALREADY_LOGGED_IN') {
       state.login = { state: 'logged_in', checkedAt: Date.now() };
       state.loginError = '';
       renderLoginBadge();
-      if ($('settingsDialog').open) setWereadMsg('当前已是登录状态', 'is-ok', 4000);
+      if ($('settingsDialog').open) setReaderMsg('当前已是登录状态', 'is-ok', 4000);
       closeLoginDialog();
     } else {
       loading.textContent = '暂未获取到二维码';
@@ -262,7 +262,7 @@ async function openLoginDialog() {
   const loading = $('qrLoading');
   loading.hidden = false;
   loading.textContent = '正在获取二维码…';
-  $('loginHint').textContent = '请用微信扫一扫，并在手机上确认登录';
+  $('loginHint').textContent = '请用手机扫码，并在手机上确认登录';
   dlg.showModal();
   startLoginPolling();
   await refreshQr();
@@ -309,7 +309,7 @@ function setMode(mode, opts = {}) {
 
 function persistSelection() {
   try {
-    if (state.searchJobId) sessionStorage.setItem('mpf.sel.' + state.searchJobId, JSON.stringify(Array.from(state.selected)));
+    if (state.searchJobId) sessionStorage.setItem('wce.sel.' + state.searchJobId, JSON.stringify(Array.from(state.selected)));
   } catch { /* ignore */ }
 }
 
@@ -433,7 +433,7 @@ function applySearchResult(job, items) {
   }));
   state.selected = new Set();
   try {
-    const raw = sessionStorage.getItem('mpf.sel.' + job.id);
+    const raw = sessionStorage.getItem('wce.sel.' + job.id);
     if (raw) {
       const arr = JSON.parse(raw);
       const allowed = new Set(state.items.map((x) => x.docId));
@@ -754,7 +754,7 @@ function onFormatChange() {
   const v = $('formatSelect').value;
   state.format = FORMATS.includes(v) ? v : 'md';
   state.settings.lastFormat = state.format;
-  try { localStorage.setItem('mpf.lastFormat', state.format); } catch { /* ignore */ }
+  try { localStorage.setItem('wce.lastFormat', state.format); } catch { /* ignore */ }
   api('/api/settings', { method: 'PATCH', body: { lastFormat: state.format } }).catch(() => {});
 }
 
@@ -964,19 +964,19 @@ async function onImaConfirm() {
 
 /* ---------- 设置 ---------- */
 
-let wereadMsgTimer = null;
+let readerMsgTimer = null;
 
-function setWereadMsg(text, cls, autoClearMs) {
-  const el = $('settingsWereadMsg');
+function setReaderMsg(text, cls, autoClearMs) {
+  const el = $('settingsReaderMsg');
   if (!el) return;
-  if (wereadMsgTimer) { clearTimeout(wereadMsgTimer); wereadMsgTimer = null; }
+  if (readerMsgTimer) { clearTimeout(readerMsgTimer); readerMsgTimer = null; }
   el.textContent = text || '';
   el.className = 'test-result' + (cls ? ' ' + cls : '');
   if (text && autoClearMs) {
-    wereadMsgTimer = setTimeout(() => {
+    readerMsgTimer = setTimeout(() => {
       el.textContent = '';
       el.className = 'test-result';
-      wereadMsgTimer = null;
+      readerMsgTimer = null;
     }, autoClearMs);
   }
 }
@@ -990,10 +990,10 @@ function imaSourceLabel(source) {
 }
 
 function renderSettingsStatus() {
-  // 微信读书登录状态
-  const wrPill = $('settingsWereadStatus');
-  const wrBtn = $('settingsWereadBtn');
-  const wrErr = $('settingsWereadError');
+  // 阅读平台登录状态
+  const wrPill = $('settingsReaderStatus');
+  const wrBtn = $('settingsReaderBtn');
+  const wrErr = $('settingsReaderError');
   const wrState = state.login.state;
   wrPill.classList.remove('is-ok', 'is-off', 'is-error', 'is-unknown');
   if (state.loginChecking) {
@@ -1012,7 +1012,7 @@ function renderSettingsStatus() {
     wrBtn.disabled = false;
     wrPill.classList.add('is-off');
     wrPill.textContent = '未登录';
-    wrBtn.textContent = '扫码登录微信读书';
+    wrBtn.textContent = '扫码登录阅读平台';
     hideError(wrErr);
   } else if (wrState === 'error') {
     wrBtn.disabled = false;
@@ -1065,8 +1065,8 @@ function openSettingsDialog() {
   $('imaTestResult').textContent = '';
   $('imaTestResult').className = 'test-result';
   hideError($('settingsError'));
-  hideError($('settingsWereadError'));
-  setWereadMsg('');
+  hideError($('settingsReaderError'));
+  setReaderMsg('');
   renderSettingsStatus();
   const dlg = $('settingsDialog');
   if (!dlg.open) dlg.showModal();
@@ -1132,21 +1132,21 @@ async function onSettingsSave() {
   }
 }
 
-async function onSettingsWereadClick() {
+async function onSettingsReaderClick() {
   hideError($('settingsError'));
-  hideError($('settingsWereadError'));
-  setWereadMsg('');
+  hideError($('settingsReaderError'));
+  setReaderMsg('');
   if (state.login.state === 'logged_out' && !state.loginChecking) {
     await openLoginDialog();
     return;
   }
   const s = await checkSession(true);
   if (s === 'busy') {
-    showError($('settingsWereadError'), '当前有任务正在使用浏览器，请稍后再试');
+    showError($('settingsReaderError'), '当前有任务正在使用浏览器，请稍后再试');
     return;
   }
   if (s === 'logged_out') { await openLoginDialog(); return; }
-  if (s === 'logged_in') setWereadMsg('登录状态正常，可以开始搜索', 'is-ok', 4000);
+  if (s === 'logged_in') setReaderMsg('登录状态正常，可以开始搜索', 'is-ok', 4000);
 }
 
 async function onImaTest() {
@@ -1255,7 +1255,7 @@ function bindEvents() {
   $('settingsSaveBtn').addEventListener('click', onSettingsSave);
   $('rootPickBtn').addEventListener('click', onPickFolder);
   $('rootInput').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); onSettingsSave(); } });
-  $('settingsWereadBtn').addEventListener('click', onSettingsWereadClick);
+  $('settingsReaderBtn').addEventListener('click', onSettingsReaderClick);
   $('imaTestBtn').addEventListener('click', onImaTest);
   $('imaClearBtn').addEventListener('click', onImaClear);
 }
@@ -1273,7 +1273,7 @@ async function loadInitial() {
     state.login = ov.login || state.login;
     $('rootLink').textContent = state.settings.exportRoot || '设置保存目录';
     let saved = '';
-    try { saved = localStorage.getItem('mpf.lastFormat') || ''; } catch { saved = ''; }
+    try { saved = localStorage.getItem('wce.lastFormat') || ''; } catch { saved = ''; }
     state.format = FORMATS.includes(saved) ? saved : (FORMATS.includes(state.settings.lastFormat) ? state.settings.lastFormat : 'md');
     $('formatSelect').value = state.format;
     renderLoginBadge();

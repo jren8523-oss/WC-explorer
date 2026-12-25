@@ -1,4 +1,6 @@
-// In-page JS snippets executed through agent-browser eval on https://weread.qq.com/.
+import { CONTENT_HOST } from './endpoints.mjs';
+
+// In-page JS snippets executed through agent-browser eval on the reader site.
 
 export const LOGIN_STATE_JS = `(function(){ var t = document.body ? document.body.innerText : ''; var links = Array.prototype.slice.call(document.querySelectorAll('a')); var hasLogin = links.some(function(a){ return (a.textContent || '').trim() === '登录'; }); return JSON.stringify({ host: location.host, loggedIn: t.indexOf('我的书架') !== -1 && !hasLogin, hasLogin: hasLogin }); })()`;
 
@@ -10,6 +12,7 @@ export const GET_QR_JS = `(function(){ var img = document.querySelector('img.wr_
 
 const SEARCH_TEMPLATE = String.raw`(async function(){
   var query = __QUERY__;
+  var contentHost = __CONTENT_HOST__;
   var body = { query: query, offset: 0 };
   var seen = {};
   var out = [];
@@ -24,8 +27,8 @@ const SEARCH_TEMPLATE = String.raw`(async function(){
       .trim();
     return t.slice(0, max);
   }
-  function isMpWeixin(u) {
-    try { var x = new URL(u); return (x.protocol === 'http:' || x.protocol === 'https:') && x.hostname === 'mp.weixin.qq.com'; } catch (e) { return false; }
+  function isContentHost(u) {
+    try { var x = new URL(u); return (x.protocol === 'http:' || x.protocol === 'https:') && x.hostname === contentHost; } catch (e) { return false; }
   }
   while (pages < 40) {
     var resp = null;
@@ -51,7 +54,7 @@ const SEARCH_TEMPLATE = String.raw`(async function(){
     for (var i = 0; i < items.length; i++) {
       var it = items[i];
       var url = String(it.doc_url || '');
-      if (!isMpWeixin(url)) continue;
+      if (!isContentHost(url)) continue;
       var key = String(it.docID || url);
       if (seen[key]) continue;
       seen[key] = 1;
@@ -76,10 +79,12 @@ const SEARCH_TEMPLATE = String.raw`(async function(){
 })()`;
 
 export function buildSearchJs(keyword) {
-  return SEARCH_TEMPLATE.replace('__QUERY__', () => JSON.stringify(String(keyword)));
+  return SEARCH_TEMPLATE
+    .replace('__QUERY__', () => JSON.stringify(String(keyword)))
+    .replace('__CONTENT_HOST__', () => JSON.stringify(CONTENT_HOST));
 }
 
-// ---- 公众号模式（移植自「公众号搜索」技能 mp-articles-mode）----
+// ---- 来源模式 ----
 
 const RESOLVE_ACCOUNT_TEMPLATE = String.raw`(async function(){
   var name = __NAME_JSON__;
@@ -222,7 +227,7 @@ export function buildAccountLinksJs(reviewIds) {
   return ACCOUNT_LINKS_TEMPLATE.replace('__RIDS_JSON__', () => JSON.stringify((reviewIds || []).map(String)));
 }
 
-// 公众号模式的“下一页”：微信读书旧的分页接口 /web/mp/articles（offset 步长 20）。
+// 来源模式的“下一页”：阅读平台旧的分页接口 /web/mp/articles（offset 步长 20）。
 const ARTICLE_PAGE_TEMPLATE = String.raw`(async function(){
   var BOOKID = __BOOKID_JSON__;
   var OFFSET = __OFFSET_JSON__;

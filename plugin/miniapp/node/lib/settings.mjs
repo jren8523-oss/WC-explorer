@@ -83,7 +83,7 @@ export class Settings {
       this.data = merged;
     } catch {
       this.loadError = true;
-      this.logger?.warn('wechat-mp-fetcher.settings.corrupt', {});
+      this.logger?.warn('wc-explorer.settings.corrupt', {});
       this.data = { ...DEFAULT_SETTINGS, exportRoot: path.resolve(DEFAULT_SETTINGS.exportRoot) };
     }
   }

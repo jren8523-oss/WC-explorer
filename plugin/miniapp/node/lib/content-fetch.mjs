@@ -1,8 +1,10 @@
 import { AppError, sleep } from './util.mjs';
+import { isContentHost } from './endpoints.mjs';
 
 const CHROME_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 const BLOCK_MARKERS = ['wappoc_appmsgcaptcha', '环境异常', '访问过于频繁'];
-const GONE_MARKERS = ['该内容已被发布者删除', '此内容因违规无法查看', '该公众号已迁移', '内容已被删除'];
+const GONE_MARKERS = ['该内容已被发布者删除', '此内容因违规无法查看', '内容已被删除'];
+const GONE_PATTERNS = [/该[^，。\s]{1,8}已迁移/];
 
 export function htmlToText(html) {
   return String(html == null ? '' : html)
@@ -93,7 +95,7 @@ export async function fetchArticleContent(rawUrl, opts = {}) {
   try {
     const u = new URL(String(rawUrl));
     if (u.protocol !== 'http:' && u.protocol !== 'https:') throw new Error('bad protocol');
-    if (u.hostname !== 'mp.weixin.qq.com') throw new Error('bad host');
+    if (!isContentHost(u.hostname)) throw new Error('bad host');
     u.protocol = 'https:';
     url = u.toString();
   } catch {
@@ -135,7 +137,7 @@ export async function fetchArticleContent(rawUrl, opts = {}) {
     if (!html || html.length < 1000) { lastReason = 'BLOCKED'; continue; }
     if (BLOCK_MARKERS.some((m) => html.includes(m))) { lastReason = 'BLOCKED'; continue; }
     const hasBodyMarkers = html.includes('js_content') || html.includes('content_noencode');
-    if (!hasBodyMarkers && GONE_MARKERS.some((m) => html.includes(m))) return { ok: false, reason: 'ARTICLE_UNAVAILABLE' };
+    if (!hasBodyMarkers && (GONE_MARKERS.some((m) => html.includes(m)) || GONE_PATTERNS.some((re) => re.test(html)))) return { ok: false, reason: 'ARTICLE_UNAVAILABLE' };
     const parsed = extractFromHtml(html);
     if (!parsed.markersFound) { lastReason = 'PARSE_FAILED'; continue; }
     return { ok: true, text: parsed.text, source: parsed.source };

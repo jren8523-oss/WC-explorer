@@ -8,8 +8,8 @@ import { AppError } from './util.mjs';
 export const PS_SCRIPT = String.raw`$ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 $OutputEncoding = [System.Text.Encoding]::UTF8
-$title = $env:MPF_PICK_TITLE
-$init = $env:MPF_PICK_INIT
+$title = $env:WCE_PICK_TITLE
+$init = $env:WCE_PICK_INIT
 $code = @"
 using System;
 using System.Runtime.InteropServices;
@@ -88,7 +88,7 @@ try {
   Add-Type -TypeDefinition $code -Language CSharp
   $modernOk = $true
 } catch { $modernOk = $false }
-if ($env:MPF_PICK_SELFTEST -eq '1') {
+if ($env:WCE_PICK_SELFTEST -eq '1') {
   if ($modernOk) { [Console]::Out.Write('SELFTEST_MODERN_OK') } else { [Console]::Out.Write('SELFTEST_MODERN_FAIL') }
   exit 0
 }
@@ -121,7 +121,7 @@ let scriptPath = '';
 
 function ensureScript() {
   if (scriptPath) return scriptPath;
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'mpf-pick-'));
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'wce-pick-'));
   scriptPath = path.join(dir, 'pick.ps1');
   writeFileSync(scriptPath, PS_SCRIPT, 'utf8');
   return scriptPath;
@@ -137,7 +137,7 @@ export function pickFolder({ title = '选择下载保存目录', initial = '' } 
       child = spawn('powershell.exe', ['-NoProfile', '-STA', '-ExecutionPolicy', 'Bypass', '-File', file], {
         windowsHide: true,
         stdio: ['ignore', 'pipe', 'pipe'],
-        env: { ...process.env, MPF_PICK_TITLE: String(title || ''), MPF_PICK_INIT: String(initial || '') },
+        env: { ...process.env, WCE_PICK_TITLE: String(title || ''), WCE_PICK_INIT: String(initial || '') },
       });
     } catch { reject(new AppError('PICK_FAILED', '无法启动文件夹选择窗口', 500)); return; }
     const out = [];

@@ -28,7 +28,7 @@ export class JobStore {
         const job = readJsonFile(path.join(this.dir, name));
         if (job && job.id === id && job.type && job.status) this.jobs.set(id, job);
       } catch {
-        this.logger?.warn('wechat-mp-fetcher.job.corrupt', { id });
+        this.logger?.warn('wc-explorer.job.corrupt', { id });
       }
     }
   }

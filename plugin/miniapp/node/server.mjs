@@ -6,7 +6,7 @@ import { AppError, sleep } from './lib/util.mjs';
 import { Settings, FORMATS } from './lib/settings.mjs';
 import { JobStore } from './lib/store.mjs';
 import { BrowserClient } from './lib/ab.mjs';
-import { WereadClient } from './lib/weread.mjs';
+import { ReaderClient } from './lib/reader.mjs';
 import { ImaClient, imaCredStatus } from './lib/ima.mjs';
 import { Worker } from './lib/worker.mjs';
 import { pickFolder } from './lib/folder-picker.mjs';
@@ -79,13 +79,13 @@ export async function start(context) {
   }
 
   const ab = new BrowserClient({ getSession: () => settings.get().session || '', logger });
-  const weread = new WereadClient({ ab, logger });
+  const reader = new ReaderClient({ ab, logger });
   const getSettingsCreds = () => {
     const s = settings.get();
     return { clientId: s.imaClientId || '', apiKey: s.imaApiKey || '' };
   };
   const ima = new ImaClient({ logger, getSettingsCreds });
-  const worker = new Worker({ store, settings, weread, ima, logger });
+  const worker = new Worker({ store, settings, reader, ima, logger });
 
   const staticBodies = {};
   for (const name of ['index.html', 'app.js', 'styles.css']) {
@@ -203,7 +203,7 @@ export async function start(context) {
         const lastJob = s.lastSearchJobId ? store.get(s.lastSearchJobId) : null;
         const pubSettings = publicSettings(s);
         sendJson(res, 200, {
-          login: weread.getLoginSnapshot(),
+          login: reader.getLoginSnapshot(),
           ima: pubSettings.ima,
           settings: pubSettings,
           lastSearchJobId: lastJob && lastJob.status === 'done' ? lastJob.id : '',
@@ -214,14 +214,14 @@ export async function start(context) {
 
       if (seg[1] === 'session' && seg[2] === 'check' && seg.length === 3 && method === 'POST') {
         await readBody(req);
-        const state = await weread.checkLogin();
+        const state = await reader.checkLogin();
         sendJson(res, 200, { state });
         return;
       }
 
       if (seg[1] === 'login' && seg[2] === 'qr' && seg.length === 3 && method === 'POST') {
         await readBody(req);
-        const qr = await weread.startLoginQr();
+        const qr = await reader.startLoginQr();
         sendJson(res, 200, qr);
         return;
       }
@@ -426,7 +426,7 @@ export async function start(context) {
         sendJson(res, err.status || 400, { error: { code: err.code, message: err.message } });
         return;
       }
-      try { logger?.error('wechat-mp-fetcher.request.error', { method }); } catch { /* ignore */ }
+      try { logger?.error('wc-explorer.request.error', { method }); } catch { /* ignore */ }
       sendJson(res, 500, { error: { code: 'INTERNAL', message: '服务内部错误，请稍后重试' } });
     }
   }
@@ -443,7 +443,7 @@ export async function start(context) {
   });
 
   worker.start();
-  try { logger?.info('wechat-mp-fetcher.started', {}); } catch { /* ignore */ }
+  try { logger?.info('wc-explorer.started', {}); } catch { /* ignore */ }
 
   let disposed = false;
   const onAbort = () => { void dispose(); };
