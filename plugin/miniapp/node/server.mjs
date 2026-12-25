@@ -136,7 +136,7 @@ export async function start(context) {
     const mode = body.mode === 'account' ? 'account' : 'keyword';
     const raw = typeof body.query === 'string' ? body.query : (typeof body.keyword === 'string' ? body.keyword : '');
     const query = raw.trim();
-    if (!query) throw new AppError('INVALID_INPUT', mode === 'account' ? '请输入公众号名称或文章链接' : '请输入关键词', 400);
+    if (!query) throw new AppError('INVALID_INPUT', mode === 'account' ? '请输入来源名称或内容链接' : '请输入关键词', 400);
     if (/[\r\n]/.test(query)) throw new AppError('INVALID_INPUT', '输入内容不能包含换行', 400);
     const max = mode === 'account' ? 600 : 80;
     if (query.length > max) throw new AppError('INVALID_INPUT', (mode === 'account' ? '输入内容' : '关键词') + '不能超过 ' + max + ' 个字符', 400);
@@ -246,7 +246,7 @@ export async function start(context) {
         const items = store.loadItems(sj.id);
         const active = store.list().some((j) => j.status === 'running' || j.status === 'queued');
         if (active) throw new AppError('BUSY', '已有任务正在进行，请稍候', 409);
-        if (!(sj.result && sj.result.hasMore)) throw new AppError('NO_MORE', '已经到该公众号最早的文章了', 400);
+        if (!(sj.result && sj.result.hasMore)) throw new AppError('NO_MORE', '已经到该来源最早的内容了', 400);
         const offset = Number(sj.result && sj.result.moreOffset) || items.length;
         const job = store.create('account-more', { searchJobId: sj.id, bookId: sj.result.bookId, label: sj.result.label || '', keyword: sj.result.label || sj.params.keyword || '', mode: 'account', offset });
         worker.kick();

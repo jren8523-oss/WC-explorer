@@ -5,7 +5,7 @@ import { AppError, atomicWriteJson } from './util.mjs';
 
 export const FORMATS = ['md', 'txt', 'html', 'json'];
 
-const DEFAULT_EXPORT_ROOT = path.join(os.homedir(), 'Downloads', '公众号文章');
+const DEFAULT_EXPORT_ROOT = path.join(os.homedir(), 'Downloads', '文章归档');
 
 export const DEFAULT_SETTINGS = {
   version: 1,

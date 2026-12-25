@@ -38,7 +38,7 @@ function renderContent(format, item, text) {
   const url = String(item.url || '');
   const body = text || EMPTY_TEXT_NOTE;
   if (format === 'txt') {
-    return '标题：' + title + '\n公众号：' + source + '\n发布日期：' + date + '\n原文链接：' + url + '\n\n' + body + '\n';
+    return '标题：' + title + '\n来源：' + source + '\n发布日期：' + date + '\n原文链接：' + url + '\n\n' + body + '\n';
   }
   if (format === 'html') {
     const ps = paragraphs(body).map((p) => '<p>' + escapeHtml(p) + '</p>').join('\n');
@@ -47,7 +47,7 @@ function renderContent(format, item, text) {
   if (format === 'json') {
     return JSON.stringify({ title: title, account: source, date: date, url: url, text: text || '', savedAt: new Date().toISOString() }, null, 2) + '\n';
   }
-  return '# ' + title + '\n\n> 公众号：' + source + '  \n> 发布日期：' + date + '  \n> 原文链接：' + url + '\n\n---\n\n' + body + '\n';
+  return '# ' + title + '\n\n> 来源：' + source + '  \n> 发布日期：' + date + '  \n> 原文链接：' + url + '\n\n---\n\n' + body + '\n';
 }
 
 export function writeArticleFile({ outDir, format, item, text, usedNames }) {

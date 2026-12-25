@@ -90,17 +90,17 @@ export class WereadClient {
     return this.ab.exclusive(async () => {
       await this.ab.ensureWereadPage();
       const res = await this.evalWithSessionRetry(buildResolveAccountJs(name), 180000);
-      if (!res || typeof res !== 'object') throw new AppError('SEARCH_FAILED', '解析公众号失败，请稍后重试', 502);
+      if (!res || typeof res !== 'object') throw new AppError('SEARCH_FAILED', '识别来源失败，请稍后重试', 502);
       if (res.ok === true && typeof res.bookId === 'string' && /^MP_WXS_\d+$/.test(res.bookId)) {
         return { bookId: res.bookId, name: String(res.name || name), matchType: res.matchType || '' };
       }
       if (res.error === 'not_indexed') {
-        throw new AppError('ACCOUNT_NOT_FOUND', '未在微信读书中检索到「' + truncate(name, 30) + '」这个公众号，可能未被收录。可改为粘贴该号任意一篇文章的链接再查询', 404);
+        throw new AppError('ACCOUNT_NOT_FOUND', '未在微信读书中检索到「' + truncate(name, 30) + '」，可能未被收录。可改为粘贴任意一篇内容链接再查询', 404);
       }
       if (res.error === 'no_bookid') {
-        throw new AppError('ACCOUNT_NOT_FOUND', '检索到相关文章，但未能解析公众号标识。请粘贴该号任意一篇文章的链接再查询', 404);
+        throw new AppError('ACCOUNT_NOT_FOUND', '检索到相关内容，但未能识别来源。请粘贴任意一篇内容链接再查询', 404);
       }
-      throw new AppError('SEARCH_FAILED', '解析公众号失败，请稍后重试', 502);
+      throw new AppError('SEARCH_FAILED', '识别来源失败，请稍后重试', 502);
     });
   }
 
@@ -108,10 +108,10 @@ export class WereadClient {
     return this.ab.exclusive(async () => {
       await this.ab.ensureWereadPage();
       const res = await this.evalWithSessionRetry(buildAccountListJs(bookId), 180000);
-      if (!res || typeof res !== 'object') throw new AppError('SEARCH_FAILED', '拉取文章列表失败，请稍后重试', 502);
+      if (!res || typeof res !== 'object') throw new AppError('SEARCH_FAILED', '整理内容列表失败，请稍后重试', 502);
       if (!Array.isArray(res.articles)) {
         const detail = res.error && res.error !== 'bad_response' ? '（' + truncate(String(res.error), 40) + '）' : '';
-        throw new AppError('SEARCH_FAILED', '拉取文章列表失败' + detail + '，请稍后重试', 502);
+        throw new AppError('SEARCH_FAILED', '整理内容列表失败' + detail + '，请稍后重试', 502);
       }
       return { articles: res.articles, pages: res.pages || 0 };
     });

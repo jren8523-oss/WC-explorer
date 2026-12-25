@@ -2,14 +2,44 @@ const $ = (id) => document.getElementById(id);
 
 const FORMATS = ['md', 'txt', 'html', 'json'];
 const REASONS = {
-  NETWORK: '网络错误，抓取失败',
+  NETWORK: '网络错误，获取失败',
   BLOCKED: '页面被拦截，无法获取正文',
   PARSE_FAILED: '正文解析失败',
   ARTICLE_UNAVAILABLE: '文章不可访问或已删除',
   URL_INVALID: '链接无效',
-  FETCH_FAILED: '抓取失败',
+  FETCH_FAILED: '获取失败',
   CANCELED: '已取消',
 };
+
+const THEME_KEY = 'mpf.theme';
+
+function storedTheme() {
+  try { return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light'; }
+  catch { return 'light'; }
+}
+
+function applyTheme(theme) {
+  const t = theme === 'dark' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = t;
+  const btn = $('themeToggle');
+  if (btn) {
+    const label = t === 'dark' ? '日间' : '夜间';
+    const title = t === 'dark' ? '切换为日间模式（白色背景）' : '切换为夜间模式（深色背景）';
+    $('themeIcon').textContent = t === 'dark' ? '☀️' : '🌙';
+    $('themeLabel').textContent = label;
+    btn.title = title;
+    btn.setAttribute('aria-label', title);
+    btn.setAttribute('aria-pressed', String(t === 'dark'));
+  }
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', t === 'dark' ? '#171717' : '#ffffff');
+}
+
+function toggleTheme() {
+  const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  applyTheme(next);
+  try { localStorage.setItem(THEME_KEY, next); } catch { /* ignore */ }
+}
 
 const state = {
   settings: {
@@ -251,14 +281,14 @@ const MODES = {
   keyword: {
     label: '关键词',
     placeholder: '输入关键词，如：人工智能',
-    hint: '按关键词搜索全站公众号文章',
+    hint: '按关键词搜索公开文章',
     empty: '请输入关键词',
   },
   account: {
-    label: '公众号',
-    placeholder: '输入公众号名称，或该号任意一篇文章的链接',
-    hint: '按公众号拉取该号的全部文章列表：输入公众号名称，或粘贴该号任意一篇文章的链接',
-    empty: '请输入公众号名称或文章链接',
+    label: '来源',
+    placeholder: '输入来源名称，或任意一篇内容链接',
+    hint: '按来源查看已收录内容：输入来源名称，或粘贴任意一篇内容链接',
+    empty: '请输入来源名称或内容链接',
   },
 };
 
@@ -310,7 +340,7 @@ function renderResultSection() {
     if (state.searchHasMore) note = '（已加载 ' + state.items.length + ' 篇，还有更早文章）';
     else if (state.searchTruncated) note = '（共 ' + state.items.length + ' 篇，已到最早文章）';
   }
-  $('resultSummary').textContent = '共 ' + state.items.length + ' 篇 · ' + (state.searchMode === 'account' ? '公众号「' : '关键词「') + state.searchKeyword + '」' + note;
+  $('resultSummary').textContent = '共 ' + state.items.length + ' 篇 · ' + (state.searchMode === 'account' ? '来源「' : '关键词「') + state.searchKeyword + '」' + note;
   const tbody = $('resultBody');
   tbody.replaceChildren();
   state.rows = new Map();
@@ -444,8 +474,8 @@ function renderJob(job) {
   } else if (status === 'running') {
     if (type === 'search') {
       const account = job.params && job.params.mode === 'account';
-      title = account ? '正在拉取公众号文章…' : '正在查询公众号文章…';
-      line = p.message || (account ? '正在解析公众号…' : '正在搜索…');
+      title = account ? '正在整理相关文章…' : '正在搜索文章…';
+      line = p.message || (account ? '正在识别来源…' : '正在搜索…');
     } else if (type === 'account-more') {
       title = '正在加载更早的文章…';
       line = p.message || '正在加载更早的文章…';
@@ -1185,6 +1215,7 @@ function bindEvents() {
   $('keywordInput').addEventListener('input', () => hideError($('searchError')));
   $('modeKeyword').addEventListener('click', () => setMode('keyword', { focus: true }));
   $('modeAccount').addEventListener('click', () => setMode('account', { focus: true }));
+  $('themeToggle').addEventListener('click', toggleTheme);
   $('loginBadge').addEventListener('click', onLoginBadgeClick);
   $('settingsBtn').addEventListener('click', openSettingsDialog);
   $('rootLink').addEventListener('click', openSettingsDialog);
@@ -1274,5 +1305,6 @@ async function loadInitial() {
   }
 }
 
+applyTheme(storedTheme());
 bindEvents();
 loadInitial();

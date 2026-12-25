@@ -82,7 +82,7 @@ async function main() {
 
   const url = 'http://' + HOST + ':' + port + '/';
   console.log('');
-  console.log('  公众号搜索下载 已启动');
+  console.log('  文章搜索与整理 已启动');
   console.log('  访问地址：' + url);
   console.log('  数据目录：' + dataDir);
   console.log('  关闭此窗口（或按 Ctrl+C）即可退出。');

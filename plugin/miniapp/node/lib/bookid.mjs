@@ -65,7 +65,7 @@ function parseHtml(html) {
 
 export async function resolveBookIdFromUrl(input) {
   const url = extractArticleUrl(input);
-  if (!url) throw new AppError('NO_BIZ', '未能识别公众号文章链接，请粘贴 mp.weixin.qq.com 的文章链接，或直接输入公众号名称', 400);
+  if (!url) throw new AppError('NO_BIZ', '未能识别内容链接，请粘贴 mp.weixin.qq.com 的文章链接，或直接输入来源名称', 400);
   const digits0 = decodeLongUrl(url);
   if (digits0) return { bookId: 'MP_WXS_' + digits0, name: '', via: 'long-url' };
   let html = '';
@@ -74,11 +74,11 @@ export async function resolveBookIdFromUrl(input) {
     resp = await fetch(url, { headers: { 'User-Agent': UA, 'Accept-Language': 'zh-CN,zh;q=0.9' }, redirect: 'follow', signal: AbortSignal.timeout(40000) });
     html = await resp.text();
   } catch {
-    throw new AppError('FETCH_FAILED', '无法访问该文章链接，请检查链接是否有效，或直接输入公众号名称', 502);
+    throw new AppError('FETCH_FAILED', '无法访问该内容链接，请检查链接是否有效，或直接输入来源名称', 502);
   }
   const info = parseHtml(html);
-  if (info.error === 'BLOCKED') throw new AppError('BLOCKED', '微信页面要求验证，请稍后重试，或直接输入公众号名称', 502);
-  if (info.error === 'TOO_SMALL') throw new AppError('NO_BIZ', '链接无效或文章已被删除，请换一篇文章链接', 400);
-  if (!info.digits) throw new AppError('NO_BIZ', '未能从该页面识别公众号，请确认是公众号文章链接（非分享卡片/已删内容）', 400);
+  if (info.error === 'BLOCKED') throw new AppError('BLOCKED', '页面要求验证，请稍后重试，或直接输入来源名称', 502);
+  if (info.error === 'TOO_SMALL') throw new AppError('NO_BIZ', '链接无效或内容已被删除，请换一条链接', 400);
+  if (!info.digits) throw new AppError('NO_BIZ', '未能从该页面识别来源，请确认是内容链接（非分享卡片/已删内容）', 400);
   return { bookId: 'MP_WXS_' + info.digits, name: info.nickname || '', via: info.via || '' };
 }

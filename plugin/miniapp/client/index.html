@@ -3,14 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>公众号搜索下载</title>
+  <meta name="theme-color" content="#ffffff">
+  <title>文章搜索与整理</title>
+  <script>
+    try { document.documentElement.dataset.theme = localStorage.getItem('mpf.theme') === 'dark' ? 'dark' : 'light'; }
+    catch (e) { document.documentElement.dataset.theme = 'light'; }
+  </script>
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
   <div class="app">
     <header class="topbar">
-      <h1>公众号搜索下载</h1>
+      <h1>文章搜索与整理</h1>
       <div class="topbar-right">
+        <button id="themeToggle" type="button" class="ghost-btn theme-toggle" aria-label="切换为夜间模式" title="切换为夜间模式（深色背景）">
+          <span id="themeIcon" aria-hidden="true">🌙</span><span id="themeLabel" class="theme-label">夜间</span>
+        </button>
         <button id="loginBadge" type="button" class="badge is-unknown" aria-live="polite">检查登录中…</button>
         <button id="settingsBtn" type="button" class="ghost-btn">设置</button>
       </div>
@@ -20,14 +28,14 @@
       <section class="search-section" aria-label="搜索文章">
         <div class="mode-tabs" role="tablist" aria-label="搜索模式">
           <button type="button" class="mode-tab is-active" id="modeKeyword" role="tab" aria-selected="true" data-mode="keyword">关键词搜索</button>
-          <button type="button" class="mode-tab" id="modeAccount" role="tab" aria-selected="false" data-mode="account">公众号全部文章</button>
+          <button type="button" class="mode-tab" id="modeAccount" role="tab" aria-selected="false" data-mode="account">按来源浏览</button>
         </div>
         <form id="searchForm" class="search-form" autocomplete="off">
           <label class="sr-only" for="keywordInput" id="keywordLabel">关键词</label>
           <input id="keywordInput" name="keyword" type="search" maxlength="600" placeholder="输入关键词，如：人工智能" spellcheck="false">
           <button id="searchBtn" type="submit" class="primary">查询</button>
         </form>
-        <p id="searchHint" class="search-hint">按关键词搜索全站公众号文章</p>
+        <p id="searchHint" class="search-hint">按关键词搜索公开文章</p>
         <p id="searchError" class="form-error" role="alert" hidden></p>
       </section>
 
@@ -80,7 +88,7 @@
               <tr>
                 <th scope="col" class="col-check"><span class="sr-only">选择</span></th>
                 <th scope="col">标题</th>
-                <th scope="col" class="col-src">公众号</th>
+                <th scope="col" class="col-src">来源</th>
                 <th scope="col" class="col-date">日期</th>
               </tr>
             </thead>
@@ -152,7 +160,7 @@
         <input id="rootInput" type="text" spellcheck="false" autocomplete="off" aria-label="下载保存目录">
         <button id="rootPickBtn" type="button" class="secondary">选择文件夹…</button>
       </div>
-      <p class="modal-desc">默认保存到「下载/公众号文章」，可在此修改；每次下载会在其中新建「关键词_时间」或「公众号名_时间」文件夹。</p>
+      <p class="modal-desc">默认保存到「下载/文章归档」，可在此修改；每次下载会在其中新建「关键词_时间」或「来源名_时间」文件夹。</p>
     </section>
 
     <section class="settings-section" aria-labelledby="settingsWereadTitle">

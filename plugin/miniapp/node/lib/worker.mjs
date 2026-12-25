@@ -126,7 +126,7 @@ export class Worker {
 
   async runAccountSearch(job) {
     const query = String(job.params.keyword || '');
-    job.progress = { phase: 'resolving', done: 0, total: 0, current: '', failed: 0, message: '正在解析公众号…' };
+    job.progress = { phase: 'resolving', done: 0, total: 0, current: '', failed: 0, message: '正在识别来源…' };
     this.store.saveJob(job);
     this.checkStopOrCancel(job);
     let resolved;
@@ -134,19 +134,19 @@ export class Worker {
     if (articleUrl) {
       resolved = await resolveBookIdFromUrl(articleUrl);
     } else if (/^https?:\/\//i.test(query)) {
-      throw new AppError('NO_BIZ', '未能识别公众号文章链接，请粘贴 mp.weixin.qq.com 的文章链接，或直接输入公众号名称', 400);
+      throw new AppError('NO_BIZ', '未能识别内容链接，请粘贴 mp.weixin.qq.com 的文章链接，或直接输入来源名称', 400);
     } else {
       resolved = await this.weread.resolveAccountByName(query);
     }
     this.checkStopOrCancel(job);
     let label = String(resolved.name || '').trim();
     if (!label || /mp\.weixin\.qq\.com/i.test(label) || /^https?:\/\//i.test(label)) label = '';
-    job.progress = { phase: 'listing', done: 0, total: 0, current: '', failed: 0, message: label ? '正在拉取「' + truncate(label, 24) + '」的文章列表…' : '正在拉取公众号文章列表…' };
+    job.progress = { phase: 'listing', done: 0, total: 0, current: '', failed: 0, message: label ? '正在整理「' + truncate(label, 24) + '」的内容…' : '正在整理内容列表…' };
     this.store.saveJob(job);
     const listRes = await this.weread.fetchAccountArticles(resolved.bookId);
     this.checkStopOrCancel(job);
     const articles = Array.isArray(listRes.articles) ? listRes.articles : [];
-    if (!label) label = (articles[0] && articles[0].mp_name) || ('公众号_' + String(resolved.bookId || '').replace(/^MP_WXS_/, ''));
+    if (!label) label = (articles[0] && articles[0].mp_name) || ('来源_' + String(resolved.bookId || '').replace(/^MP_WXS_/, ''));
     label = truncate(label, 40);
     const total = articles.length;
     const urlById = new Map();
@@ -186,8 +186,8 @@ export class Worker {
     job.progress = {
       phase: 'done', done: items.length, total: items.length, current: '', failed: items.length - withUrl,
       message: items.length
-        ? '已拉取 ' + items.length + ' 篇文章' + (capped ? '（微信读书接口最多返回最近 100 篇）' : '') + (withUrl < items.length ? '（' + (items.length - withUrl) + ' 篇未取到原文链接）' : '')
-        : '该公众号暂无可拉取的文章',
+        ? '已整理 ' + items.length + ' 篇文章' + (capped ? '（微信读书接口最多返回最近 100 篇）' : '') + (withUrl < items.length ? '（' + (items.length - withUrl) + ' 篇未取到原文链接）' : '')
+        : '暂无可展示的内容',
     };
     this.settings.updateLast({ lastSearchJobId: job.id });
     this.logger?.info('wechat-mp-fetcher.account.done', { jobId: job.id, total: items.length, withUrl: withUrl });
@@ -201,7 +201,7 @@ export class Worker {
     const items = this.store.loadItems(sj.id) || [];
     const seen = new Set(items.map((it) => it.docId));
     const bookId = job.params.bookId || (sj.result && sj.result.bookId) || '';
-    if (!bookId) throw new AppError('SEARCH_NOT_READY', '查询结果缺少公众号信息，请重新查询', 409);
+    if (!bookId) throw new AppError('SEARCH_NOT_READY', '查询结果缺少来源信息，请重新查询', 409);
     const label = job.params.label || (sj.result && sj.result.label) || '';
     let offset = Number.isFinite(Number(job.params.offset)) ? Number(job.params.offset) : (Number(sj.result && sj.result.moreOffset) || items.length);
     job.progress = { phase: 'more', done: 0, total: 0, current: '', failed: 0, message: '正在加载更早的文章…' };
@@ -294,7 +294,7 @@ export class Worker {
       const rec = doneMap.get(it.docId);
       if (rec && rec.ok) { processed += 1; continue; }
       this.checkStopOrCancel(job);
-      job.progress = { phase: 'fetching', done: processed, total: total, current: truncate(it.title, 40), failed: 0, message: '正在抓取正文 ' + (processed + 1) + '/' + total + ' · ' + truncate(it.title, 28) };
+      job.progress = { phase: 'fetching', done: processed, total: total, current: truncate(it.title, 40), failed: 0, message: '正在获取正文 ' + (processed + 1) + '/' + total + ' · ' + truncate(it.title, 28) };
       this.store.saveJob(job);
       const r = await fetchArticleContent(it.url, { signal: this.currentAbort.signal });
       if (this.stopped) return;

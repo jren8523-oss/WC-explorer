@@ -1,5 +1,5 @@
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --mcode-bg: #ffffff;
   --mcode-bg-secondary: #f5f5f5;
   --mcode-surface: #ffffff;
@@ -17,24 +17,23 @@
   --mcode-primary-action-text: #ffffff;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --mcode-bg: #171717;
-    --mcode-bg-secondary: #1c1c1c;
-    --mcode-surface: #262626;
-    --mcode-surface-muted: #262626;
-    --mcode-text: #ededed;
-    --mcode-text-muted: #949494;
-    --mcode-text-subtle: #666666;
-    --mcode-border: #ffffff14;
-    --mcode-border-strong: #fffffff2;
-    --mcode-accent: #0077d9;
-    --mcode-success: #009c3d;
-    --mcode-warning: #e25507;
-    --mcode-danger: #e31937;
-    --mcode-primary-action-bg: #ffffff;
-    --mcode-primary-action-text: #171717;
-  }
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --mcode-bg: #171717;
+  --mcode-bg-secondary: #1c1c1c;
+  --mcode-surface: #262626;
+  --mcode-surface-muted: #262626;
+  --mcode-text: #ededed;
+  --mcode-text-muted: #949494;
+  --mcode-text-subtle: #666666;
+  --mcode-border: #ffffff14;
+  --mcode-border-strong: #fffffff2;
+  --mcode-accent: #0077d9;
+  --mcode-success: #009c3d;
+  --mcode-warning: #e25507;
+  --mcode-danger: #e31937;
+  --mcode-primary-action-bg: #ffffff;
+  --mcode-primary-action-text: #171717;
 }
 
 [hidden] { display: none !important; }
@@ -85,6 +84,8 @@ button:disabled { cursor: not-allowed; }
   background: transparent; color: var(--mcode-text-muted); font-size: 13px;
 }
 .ghost-btn:hover { background: var(--mcode-bg-secondary); color: var(--mcode-text); }
+.theme-toggle { display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.theme-toggle span:first-child { font-size: 12px; line-height: 1; }
 
 .search-section { display: flex; flex-direction: column; gap: 10px; }
 .mode-tabs {
@@ -307,6 +308,10 @@ button.folder-crumb:hover:not(:disabled) { background: var(--mcode-surface); col
 @media (max-width: 620px) {
   .app { padding: 14px 14px 18px; }
   .topbar h1 { font-size: 17px; }
+  .topbar-right { gap: 4px; }
+  .theme-toggle { padding: 0 7px; }
+  .theme-toggle .theme-label { display: none; }
+  .badge { max-width: 150px; }
   .search-form input[type='search'] { height: 40px; font-size: 14px; }
   .search-form .primary { height: 40px; padding: 0 16px; }
   .table-wrap { max-height: calc(100vh - 360px); }
