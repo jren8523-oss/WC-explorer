@@ -11,9 +11,9 @@
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A518-339933?logo=node.js&logoColor=white)](#环境要求与安装)
 [![License](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 [![Local first](https://img.shields.io/badge/data-local--only-2ea44f)](#10-本地数据与隐私)
-[![Release](https://img.shields.io/github/v/release/jren8523-oss/wechat-mp-fetcher?label=release)](https://github.com/jren8523-oss/wechat-mp-fetcher/releases/latest)
+[![Release](https://img.shields.io/github/v/release/jren8523-oss/WC-explorer?label=release)](https://github.com/jren8523-oss/WC-explorer/releases/latest)
 
-[下载安装包](https://github.com/jren8523-oss/wechat-mp-fetcher/releases/latest) · [3 分钟上手](#3-分钟上手) · [功能完整介绍](#功能完整介绍) · [常见问题](#常见问题)
+[下载安装包](https://github.com/jren8523-oss/WC-explorer/releases/latest) · [3 分钟上手](#3-分钟上手) · [功能完整介绍](#功能完整介绍) · [常见问题](#常见问题)
 
 <img src="assets/screenshots/01-home-light.png" alt="主界面：关键词搜索、勾选文章、选择格式并下载" width="100%">
 
@@ -60,15 +60,15 @@
 
 **方式 A：下载安装包（推荐给不想碰命令行的用户）**
 
-1. 打开 [Releases](https://github.com/jren8523-oss/wechat-mp-fetcher/releases/latest)，下载最新的 `wechat-mp-fetcher-<版本号>.zip`。
+1. 打开 [Releases](https://github.com/jren8523-oss/WC-explorer/releases/latest)，下载最新的 `wechat-mp-fetcher-<版本号>.zip`。
 2. 解压到任意目录。
 3. 双击目录里的 `start.bat`。
 
 **方式 B：从源码运行**
 
 ```bash
-git clone https://github.com/jren8523-oss/wechat-mp-fetcher.git
-cd wechat-mp-fetcher
+git clone https://github.com/jren8523-oss/WC-explorer.git
+cd WC-explorer
 node start.mjs
 ```
 
@@ -388,7 +388,7 @@ Markdown 示例：
 
 ### 下载安装包
 
-不想克隆仓库的话，直接到 [Releases](https://github.com/jren8523-oss/wechat-mp-fetcher/releases/latest) 下载最新的 `wechat-mp-fetcher-<版本号>.zip`：
+不想克隆仓库的话，直接到 [Releases](https://github.com/jren8523-oss/WC-explorer/releases/latest) 下载最新的 `wechat-mp-fetcher-<版本号>.zip`：
 
 1. 解压到任意目录；
 2. 按上面的「环境要求」安装 Node.js 和 `agent-browser`；
@@ -399,8 +399,8 @@ Markdown 示例：
 ### 从源码运行
 
 ```bash
-git clone https://github.com/jren8523-oss/wechat-mp-fetcher.git
-cd wechat-mp-fetcher
+git clone https://github.com/jren8523-oss/WC-explorer.git
+cd WC-explorer
 node start.mjs
 ```
 
@@ -511,7 +511,7 @@ node start.mjs
 <details>
 <summary><strong>怎么更新到新版本？</strong></summary>
 
-到 [Releases](https://github.com/jren8523-oss/wechat-mp-fetcher/releases/latest) 下载新版本压缩包，解压后替换旧源码即可；你的设置、任务历史和下载的文章在独立的数据目录里，不会被覆盖。从源码运行时也可以 `git pull` 后重新启动。
+到 [Releases](https://github.com/jren8523-oss/WC-explorer/releases/latest) 下载新版本压缩包，解压后替换旧源码即可；你的设置、任务历史和下载的文章在独立的数据目录里，不会被覆盖。从源码运行时也可以 `git pull` 后重新启动。
 
 </details>
 
