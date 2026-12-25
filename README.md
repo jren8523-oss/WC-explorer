@@ -10,8 +10,18 @@
 - **按公众号查询**：输入公众号名称或任意一篇 `mp.weixin.qq.com` 文章链接，列出该公众号的历史文章，支持继续加载更早的文章。
 - **勾选下载**：支持单选、全选，一次最多 500 篇；每篇保存为一个文件，自动按「关键词/公众号名_时间」建立目录。
 - **多种格式**：Markdown（默认）、纯文本、HTML、JSON。
-- **导入 IMA**：把所选文章按原文链接导入自己的 IMA 知识库，可选择知识库和文件夹（可选功能，需自备 IMA OpenAPI 凭证）。
+- **导入 IMA**：把所选文章按原文链接导入自己的 IMA 知识库，可选择知识库和文件夹（可选功能，在「设置」里填写自己的 IMA OpenAPI 凭证即可使用，也可写入配置文件或环境变量）。
 - **本地数据**：设置与任务历史保存在本机，任务可取消、失败可重试；关闭窗口即退出。
+
+## 下载安装包
+
+不想克隆仓库的话，可以直接到 [Releases](https://github.com/jren8523-oss/wechat-mp-fetcher/releases) 页面下载最新的 `wechat-mp-fetcher-<版本号>.zip`：
+
+1. 解压到任意目录；
+2. 按下方「环境要求」安装 Node.js 和 `agent-browser`；
+3. 双击目录里的 `start.bat`。
+
+安装包只包含项目源码，不包含 Node.js 运行时，也不包含任何个人数据、登录态或凭证。
 
 ## 环境要求
 
@@ -40,9 +50,9 @@
 
    程序会自动选择一个空闲端口启动本地服务，并用默认浏览器打开页面。
 
-3. 首次使用点击右上角的登录状态，用微信扫码登录**自己的**微信读书账号。登录态由 `agent-browser` 保存在本机用户目录，不会上传。
+3. 首次使用点击右上角的登录状态，用微信扫码登录**自己的**微信读书账号。每个用户/电脑需各自扫码一次；登录态由 `agent-browser` 按独立会话保存在本机用户目录，之后启动无需重复扫码，也不会上传。
 4. 输入关键词或公众号名称 → 查询 → 勾选文章 → 选择下载格式 → 下载。默认保存到 `下载\公众号文章`，可在「设置」中修改。
-5. 需要导入 IMA 时，到 <https://ima.qq.com/agent-interface> 申请自己的 Client ID 与 API Key，写入 `%USERPROFILE%\.config\ima\client_id` 和 `%USERPROFILE%\.config\ima\api_key`（或设置环境变量 `IMA_CLIENT_ID`、`IMA_API_KEY`）。
+5. 需要导入 IMA 时，打开「设置」→「IMA 知识库」，到 <https://ima.qq.com/agent-interface> 申请自己的 Client ID 与 API Key 填入并保存；也可以写入 `%USERPROFILE%\.config\ima\client_id` 和 `%USERPROFILE%\.config\ima\api_key`（或设置环境变量 `IMA_CLIENT_ID`、`IMA_API_KEY`）。「设置」里还可查看微信读书登录状态、安装 `agent-browser` 的提示，并测试 IMA 凭证是否可用。
 
 启动参数：`node start.mjs --no-open` 只启动服务、不自动打开浏览器（也可设置环境变量 `MPF_NO_OPEN=1`）。
 
@@ -52,7 +62,7 @@
 | --- | --- |
 | 设置、任务历史 | `%LOCALAPPDATA%\wechat-mp-fetcher`（可用环境变量 `MPF_DATA_DIR` 指定其他目录） |
 | 微信读书登录态 | `%USERPROFILE%\.agent-browser` |
-| IMA 凭证 | `%USERPROFILE%\.config\ima`（或环境变量） |
+| IMA 凭证 | 「设置」中填写后保存在本机设置文件；或 `%USERPROFILE%\.config\ima`（或环境变量） |
 | 下载的文章 | 默认 `%USERPROFILE%\Downloads\公众号文章` |
 
 以上目录都不会被提交到 git 仓库（见 `.gitignore`）。
@@ -93,6 +103,14 @@
 ## 参与贡献
 
 欢迎提交 Issue 和 Pull Request。提交前请确认没有把个人数据、登录态、凭证或本机路径带进仓库。
+
+## 发布新版本（维护者）
+
+1. 修改 `package.json` 中的 `version` 并提交；
+2. 打 tag 并推送：`git tag v1.0.0 && git push origin v1.0.0`；
+3. GitHub Actions（`.github/workflows/release.yml`）会自动把该 tag 已提交的文件打包为 `wechat-mp-fetcher-1.0.0.zip`，并发布到 Releases。
+
+本地也可以先打包检查：`npm run release:zip`（输出到 `dist/`，只包含已提交的文件）。
 
 ## 许可证
 

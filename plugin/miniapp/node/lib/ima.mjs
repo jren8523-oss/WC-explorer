@@ -6,28 +6,57 @@ import { AppError, sleep } from './util.mjs';
 const IMA_BASE = 'https://ima.qq.com';
 const IMA_SKILL_VERSION = '1.1.10';
 
-function readCreds() {
+function readCreds(settingCreds = {}) {
+  const setClientId = String((settingCreds && settingCreds.clientId) || '').trim();
+  const setApiKey = String((settingCreds && settingCreds.apiKey) || '').trim();
+  if (setClientId && setApiKey) return { clientId: setClientId, apiKey: setApiKey, source: 'settings' };
+
   let clientId = process.env.IMA_CLIENT_ID || process.env.IMA_OPENAPI_CLIENTID || '';
   let apiKey = process.env.IMA_API_KEY || process.env.IMA_OPENAPI_APIKEY || '';
+  const envUsed = !!(clientId || apiKey);
+  let fileUsed = false;
   const dir = path.join(os.homedir(), '.config', 'ima');
   try {
-    if (!clientId && existsSync(path.join(dir, 'client_id'))) clientId = readFileSync(path.join(dir, 'client_id'), 'utf8').trim();
+    if (!clientId && existsSync(path.join(dir, 'client_id'))) {
+      clientId = readFileSync(path.join(dir, 'client_id'), 'utf8').trim();
+      if (clientId) fileUsed = true;
+    }
   } catch { /* ignore */ }
   try {
-    if (!apiKey && existsSync(path.join(dir, 'api_key'))) apiKey = readFileSync(path.join(dir, 'api_key'), 'utf8').trim();
+    if (!apiKey && existsSync(path.join(dir, 'api_key'))) {
+      apiKey = readFileSync(path.join(dir, 'api_key'), 'utf8').trim();
+      if (apiKey) fileUsed = true;
+    }
   } catch { /* ignore */ }
-  return { clientId, apiKey };
+  let source = 'none';
+  if (clientId || apiKey) {
+    if (envUsed && fileUsed) source = 'mixed';
+    else if (envUsed) source = 'env';
+    else if (fileUsed) source = 'file';
+  }
+  return { clientId, apiKey, source };
 }
 
-export function imaConfigured() {
-  const c = readCreds();
-  return !!(c.clientId && c.apiKey);
+function maskCredential(value) {
+  const s = String(value || '');
+  if (!s) return '';
+  if (s.length <= 8) return '••••';
+  return s.slice(0, 3) + '••••' + s.slice(-4);
 }
 
-async function imaPost(apiPath, body, timeoutMs = 60000) {
-  const { clientId, apiKey } = readCreds();
+export function imaCredStatus(settingCreds = {}) {
+  const c = readCreds(settingCreds);
+  return {
+    configured: !!(c.clientId && c.apiKey),
+    source: c.source,
+    clientIdMasked: maskCredential(c.clientId),
+  };
+}
+
+async function imaPost(apiPath, body, timeoutMs = 60000, creds = {}) {
+  const { clientId, apiKey } = creds;
   if (!clientId || !apiKey) {
-    throw new AppError('IMA_CREDENTIALS_MISSING', '未配置 IMA 凭证：请在 https://ima.qq.com/agent-interface 获取 Client ID 与 API Key，并写入 ~/.config/ima/ 目录或环境变量后重试', 503);
+    throw new AppError('IMA_CREDENTIALS_MISSING', '未配置 IMA 凭证：请在「设置」中填写 Client ID 与 API Key（获取地址：https://ima.qq.com/agent-interface），或写入 ~/.config/ima/ 目录 / 环境变量后重试', 503);
   }
   let res;
   try {
@@ -63,10 +92,33 @@ async function imaPost(apiPath, body, timeoutMs = 60000) {
 }
 
 export class ImaClient {
-  constructor({ logger } = {}) {
+  constructor({ logger, getSettingsCreds } = {}) {
     this.logger = logger;
+    this.getSettingsCreds = typeof getSettingsCreds === 'function' ? getSettingsCreds : () => ({});
     this.cacheItems = null;
     this.cacheAt = 0;
+  }
+
+  clearCache() {
+    this.cacheItems = null;
+    this.cacheAt = 0;
+  }
+
+  resolveCreds(override) {
+    if (override && override.clientId && override.apiKey) {
+      return { clientId: String(override.clientId).trim(), apiKey: String(override.apiKey).trim() };
+    }
+    const c = readCreds(this.getSettingsCreds());
+    return { clientId: c.clientId, apiKey: c.apiKey };
+  }
+
+  post(apiPath, body, timeoutMs = 60000, override) {
+    return imaPost(apiPath, body, timeoutMs, this.resolveCreds(override));
+  }
+
+  async testConnection(override) {
+    await this.post('openapi/wiki/v1/get_addable_knowledge_base_list', { cursor: '', limit: 1 }, 20000, override);
+    return { ok: true };
   }
 
   async fetchKbList() {
@@ -74,7 +126,7 @@ export class ImaClient {
     let cursor = '';
     let pages = 0;
     while (pages < 5) {
-      const data = await imaPost('openapi/wiki/v1/get_addable_knowledge_base_list', { cursor: cursor, limit: 50 }, 60000);
+      const data = await this.post('openapi/wiki/v1/get_addable_knowledge_base_list', { cursor: cursor, limit: 50 }, 60000);
       const list = Array.isArray(data.addable_knowledge_base_list) ? data.addable_knowledge_base_list : [];
       for (const it of list) {
         if (!it || !it.id) continue;
@@ -129,7 +181,7 @@ export class ImaClient {
     for (let pages = 0; pages < 20; pages++) {
       const body = { knowledge_base_id: knowledgeBaseId, cursor: cursor, limit: 50 };
       if (folderId) body.folder_id = folderId;
-      const data = await imaPost('openapi/wiki/v1/get_knowledge_list', body, 60000);
+      const data = await this.post('openapi/wiki/v1/get_knowledge_list', body, 60000);
       const list = Array.isArray(data.knowledge_list) ? data.knowledge_list : [];
       for (const it of list) {
         // media_type 99 表示文件夹条目
@@ -169,7 +221,7 @@ export class ImaClient {
 
   async importUrls(knowledgeBaseId, folderId, urls) {
     const target = folderId && folderId !== knowledgeBaseId ? folderId : knowledgeBaseId;
-    const data = await imaPost('openapi/wiki/v1/import_urls', { knowledge_base_id: knowledgeBaseId, folder_id: target, urls: urls }, 120000);
+    const data = await this.post('openapi/wiki/v1/import_urls', { knowledge_base_id: knowledgeBaseId, folder_id: target, urls: urls }, 120000);
     return data && typeof data.results === 'object' && data.results ? data.results : {};
   }
 }

@@ -1,6 +1,9 @@
 # Dependencies
 node_modules/
 
+# Release build output
+dist/
+
 # Local run data / settings / job history (never commit)
 personal-data/
 data/

@@ -12,8 +12,12 @@ const REASONS = {
 };
 
 const state = {
-  settings: { exportRoot: '', lastFormat: 'md', lastKnowledgeBaseId: '' },
+  settings: {
+    exportRoot: '', lastFormat: 'md', lastKnowledgeBaseId: '',
+    ima: { configured: false, source: 'none', clientIdMasked: '', stored: false },
+  },
   login: { state: 'unknown', checkedAt: 0 },
+  loginChecking: false,
   loginError: '',
   format: 'md',
   searchJobId: '',
@@ -83,7 +87,11 @@ function renderLoginBadge() {
   const badge = $('loginBadge');
   badge.classList.remove('is-in', 'is-out', 'is-unknown', 'is-error');
   const s = state.login.state;
-  if (s === 'logged_in') {
+  if (state.loginChecking) {
+    badge.classList.add('is-unknown');
+    badge.textContent = '检查登录中…';
+    badge.title = '';
+  } else if (s === 'logged_in') {
     badge.classList.add('is-in');
     badge.textContent = '微信读书已登录';
     badge.title = '点击重新检查登录状态';
@@ -100,41 +108,51 @@ function renderLoginBadge() {
     badge.textContent = '检查登录中…';
     badge.title = '';
   }
+  if (typeof renderSettingsStatus === 'function') renderSettingsStatus();
 }
 
-function setLoginBadge(stateName) {
-  state.login = { state: stateName, checkedAt: Date.now() };
+let loginCheckPromise = null;
+
+function checkSession(silent) {
+  // 同一时间只发一个检查请求；重复点击或首屏检查未结束时共用同一个结果。
+  if (loginCheckPromise) return loginCheckPromise;
+  state.loginChecking = true;
   renderLoginBadge();
-}
-
-async function checkSession(silent) {
-  if (!silent) setLoginBadge('unknown');
-  try {
-    const r = await api('/api/session/check', { method: 'POST', body: {} });
-    state.login = { state: r.state, checkedAt: Date.now() };
-    state.loginError = '';
-    renderLoginBadge();
-    return r.state;
-  } catch (e) {
-    if (e.code === 'BROWSER_BUSY') {
-      if (!silent) showActionError(e.message || '当前有任务正在使用浏览器，请稍后再试');
-      if (state.login.state === 'unknown') {
-        setTimeout(() => { if (state.login.state === 'unknown') checkSession(true); }, 2000);
+  loginCheckPromise = (async () => {
+    try {
+      const r = await api('/api/session/check', { method: 'POST', body: {} });
+      state.login = { state: r.state, checkedAt: Date.now() };
+      state.loginError = '';
+      return r.state;
+    } catch (e) {
+      if (e.code === 'BROWSER_BUSY') {
+        if (!silent) showActionError(e.message || '当前有任务正在使用浏览器，请稍后再试');
+        if (state.login.state === 'unknown') {
+          setTimeout(() => {
+            if (state.login.state === 'unknown' && !state.loginChecking) checkSession(true);
+          }, 2000);
+        }
+        return 'busy';
       }
-      return 'busy';
+      state.login = { state: 'error', checkedAt: Date.now() };
+      state.loginError = e.message || '浏览器不可用';
+      return 'error';
+    } finally {
+      state.loginChecking = false;
+      loginCheckPromise = null;
+      renderLoginBadge();
     }
-    state.login = { state: 'error', checkedAt: Date.now() };
-    state.loginError = e.message || '浏览器不可用';
-    renderLoginBadge();
-    return 'error';
-  }
+  })();
+  return loginCheckPromise;
 }
 
 function startLoginPolling() {
   stopLoginPolling();
+  let inFlight = false;
   state.dialogTimer = setInterval(async () => {
     const dlg = $('loginDialog');
-    if (!dlg || !dlg.open) return;
+    if (!dlg || !dlg.open || inFlight) return;
+    inFlight = true;
     try {
       const r = await api('/api/session/check', { method: 'POST', body: {} });
       if (r && r.state === 'logged_in') {
@@ -142,9 +160,12 @@ function startLoginPolling() {
         state.loginError = '';
         renderLoginBadge();
         $('loginHint').textContent = '登录成功';
+        if ($('settingsDialog').open) setWereadMsg('扫码登录成功，登录态已保存在本机', 'is-ok', 5000);
         closeLoginDialog();
       }
-    } catch (e) { /* 继续等待，二维码错误在 refreshQr 中提示 */ }
+    } catch (e) { /* 继续等待，二维码错误在 refreshQr 中提示 */ } finally {
+      inFlight = false;
+    }
   }, 2000);
 }
 
@@ -190,6 +211,7 @@ async function refreshQr() {
       state.login = { state: 'logged_in', checkedAt: Date.now() };
       state.loginError = '';
       renderLoginBadge();
+      if ($('settingsDialog').open) setWereadMsg('当前已是登录状态', 'is-ok', 4000);
       closeLoginDialog();
     } else {
       loading.textContent = '暂未获取到二维码';
@@ -804,6 +826,7 @@ async function loadImaFolders(kbId, folderId) {
   ima.reqToken += 1;
   const token = ima.reqToken;
   $('imaConfirmBtn').disabled = true;
+  $('imaOpenSettingsBtn').hidden = true;
   hideImaError();
   renderImaFolder();
   if (!ima.kbId) return;
@@ -872,6 +895,7 @@ async function loadImaKbs(refresh) {
     sel.appendChild(new Option('加载失败', ''));
     resetImaFolder('', '');
     $('imaConfirmBtn').disabled = true;
+    $('imaOpenSettingsBtn').hidden = e.code !== 'IMA_CREDENTIALS_MISSING';
     showImaError(e.message || '加载知识库失败，请稍后重试');
   } finally {
     $('imaReloadBtn').disabled = false;
@@ -881,6 +905,7 @@ async function loadImaKbs(refresh) {
 async function openImaDialog() {
   hideActionError();
   hideImaError();
+  $('imaOpenSettingsBtn').hidden = true;
   if (!state.searchJobId || !state.selected.size || isBusy()) return;
   $('imaDesc').textContent = '已选 ' + state.selected.size + ' 篇文章，将按原文链接导入到所选知识库及文件夹。';
   resetImaFolder('', '');
@@ -901,6 +926,7 @@ async function onImaConfirm() {
     $('imaDialog').close();
     adoptJob(r.jobId, 'ima-import');
   } catch (e) {
+    $('imaOpenSettingsBtn').hidden = e.code !== 'IMA_CREDENTIALS_MISSING';
     showImaError(e.message || '导入失败，请稍后重试');
     $('imaConfirmBtn').disabled = !$('imaKbSelect').value || state.ima.loading;
   }
@@ -908,10 +934,124 @@ async function onImaConfirm() {
 
 /* ---------- 设置 ---------- */
 
+let wereadMsgTimer = null;
+
+function setWereadMsg(text, cls, autoClearMs) {
+  const el = $('settingsWereadMsg');
+  if (!el) return;
+  if (wereadMsgTimer) { clearTimeout(wereadMsgTimer); wereadMsgTimer = null; }
+  el.textContent = text || '';
+  el.className = 'test-result' + (cls ? ' ' + cls : '');
+  if (text && autoClearMs) {
+    wereadMsgTimer = setTimeout(() => {
+      el.textContent = '';
+      el.className = 'test-result';
+      wereadMsgTimer = null;
+    }, autoClearMs);
+  }
+}
+
+function imaSourceLabel(source) {
+  if (source === 'settings') return '保存在设置中';
+  if (source === 'env') return '来自环境变量';
+  if (source === 'file') return '来自 ~/.config/ima 配置文件';
+  if (source === 'mixed') return '来自环境变量与配置文件';
+  return '';
+}
+
+function renderSettingsStatus() {
+  // 微信读书登录状态
+  const wrPill = $('settingsWereadStatus');
+  const wrBtn = $('settingsWereadBtn');
+  const wrErr = $('settingsWereadError');
+  const wrState = state.login.state;
+  wrPill.classList.remove('is-ok', 'is-off', 'is-error', 'is-unknown');
+  if (state.loginChecking) {
+    wrPill.classList.add('is-unknown');
+    wrPill.textContent = '检查中…';
+    wrBtn.textContent = '正在检查登录状态…';
+    wrBtn.disabled = true;
+    hideError(wrErr);
+  } else if (wrState === 'logged_in') {
+    wrBtn.disabled = false;
+    wrPill.classList.add('is-ok');
+    wrPill.textContent = '已登录';
+    wrBtn.textContent = '检查登录状态';
+    hideError(wrErr);
+  } else if (wrState === 'logged_out') {
+    wrBtn.disabled = false;
+    wrPill.classList.add('is-off');
+    wrPill.textContent = '未登录';
+    wrBtn.textContent = '扫码登录微信读书';
+    hideError(wrErr);
+  } else if (wrState === 'error') {
+    wrBtn.disabled = false;
+    wrPill.classList.add('is-error');
+    wrPill.textContent = '浏览器不可用';
+    wrBtn.textContent = '重试检查';
+    if (state.loginError) showError(wrErr, state.loginError);
+    else hideError(wrErr);
+  } else {
+    wrBtn.disabled = false;
+    wrPill.classList.add('is-unknown');
+    wrPill.textContent = '未检查';
+    wrBtn.textContent = '检查登录状态';
+    hideError(wrErr);
+  }
+
+  // IMA 凭证状态
+  const ima = state.settings.ima || { configured: false, source: 'none', clientIdMasked: '', stored: false };
+  const imaPill = $('settingsImaStatus');
+  imaPill.classList.remove('is-ok', 'is-off');
+  if (ima.configured) {
+    imaPill.classList.add('is-ok');
+    imaPill.textContent = '已配置';
+  } else {
+    imaPill.classList.add('is-off');
+    imaPill.textContent = '未配置';
+  }
+  const hint = $('imaCredHint');
+  const idInput = $('imaClientIdInput');
+  const keyInput = $('imaApiKeyInput');
+  if (ima.configured) {
+    const src = imaSourceLabel(ima.source);
+    hint.textContent = '当前凭证' + (src ? '：' + src : '已配置')
+      + (ima.clientIdMasked ? '（Client ID ' + ima.clientIdMasked + '）' : '')
+      + '。留空保存保持不变，填写则覆盖；已保存的凭证不会回显。';
+    idInput.placeholder = '已配置，留空保持不变';
+    keyInput.placeholder = '已配置，留空保持不变';
+  } else {
+    hint.textContent = '填写后点「保存」即可使用「导入 IMA」；已保存的凭证不会回显。';
+    idInput.placeholder = '填写 IMA Client ID';
+    keyInput.placeholder = '填写 IMA API Key';
+  }
+  $('imaClearBtn').hidden = !ima.stored;
+}
+
 function openSettingsDialog() {
   $('rootInput').value = state.settings.exportRoot || '';
+  $('imaClientIdInput').value = '';
+  $('imaApiKeyInput').value = '';
+  $('imaTestResult').textContent = '';
+  $('imaTestResult').className = 'test-result';
   hideError($('settingsError'));
-  $('settingsDialog').showModal();
+  hideError($('settingsWereadError'));
+  setWereadMsg('');
+  renderSettingsStatus();
+  const dlg = $('settingsDialog');
+  if (!dlg.open) dlg.showModal();
+  // 状态过旧且可能已登录时自动复查，避免看到过期的「已登录」；
+  // 已确认未登录时直接让用户点扫码登录，不额外等待一次浏览器检查。
+  const stale = Date.now() - (state.login.checkedAt || 0) > 60000;
+  if (!state.loginChecking && stale && state.login.state !== 'logged_out') {
+    checkSession(true);
+  }
+  api('/api/settings').then((r) => {
+    if (r && r.settings && r.settings.ima) {
+      state.settings.ima = r.settings.ima;
+      renderSettingsStatus();
+    }
+  }).catch(() => {});
 }
 
 async function onPickFolder() {
@@ -922,10 +1062,7 @@ async function onPickFolder() {
   btn.textContent = '选择中…';
   try {
     const r = await api('/api/settings/pick-folder', { method: 'POST', body: { initial: ($('rootInput').value || '').trim() } });
-    if (r && r.path) {
-      $('rootInput').value = r.path;
-      await onSettingsSave();
-    }
+    if (r && r.path) $('rootInput').value = r.path;
   } catch (e) {
     showError($('settingsError'), e.message || '无法打开文件夹选择窗口');
   } finally {
@@ -936,18 +1073,108 @@ async function onPickFolder() {
 
 async function onSettingsSave() {
   hideError($('settingsError'));
-  const v = $('rootInput').value.trim();
+  const exportRoot = $('rootInput').value.trim();
+  const clientId = $('imaClientIdInput').value.trim();
+  const apiKey = $('imaApiKeyInput').value.trim();
+  const patch = { exportRoot: exportRoot };
+  if (clientId || apiKey) {
+    if (!clientId || !apiKey) {
+      showError($('settingsError'), '请同时填写 IMA Client ID 和 API Key（两项都留空则保持不变）');
+      return;
+    }
+    patch.imaClientId = clientId;
+    patch.imaApiKey = apiKey;
+  }
   $('settingsSaveBtn').disabled = true;
   try {
-    const r = await api('/api/settings', { method: 'PATCH', body: { exportRoot: v } });
-    state.settings.exportRoot = (r.settings && r.settings.exportRoot) || v;
+    const r = await api('/api/settings', { method: 'PATCH', body: patch });
+    state.settings.exportRoot = (r.settings && r.settings.exportRoot) || exportRoot;
     if (r.settings && r.settings.lastFormat) state.settings.lastFormat = r.settings.lastFormat;
+    if (r.settings && r.settings.ima) state.settings.ima = r.settings.ima;
     $('rootLink').textContent = state.settings.exportRoot;
+    $('imaClientIdInput').value = '';
+    $('imaApiKeyInput').value = '';
     $('settingsDialog').close();
   } catch (e) {
     showError($('settingsError'), e.message || '保存失败，请稍后重试');
   } finally {
     $('settingsSaveBtn').disabled = false;
+  }
+}
+
+async function onSettingsWereadClick() {
+  hideError($('settingsError'));
+  hideError($('settingsWereadError'));
+  setWereadMsg('');
+  if (state.login.state === 'logged_out' && !state.loginChecking) {
+    await openLoginDialog();
+    return;
+  }
+  const s = await checkSession(true);
+  if (s === 'busy') {
+    showError($('settingsWereadError'), '当前有任务正在使用浏览器，请稍后再试');
+    return;
+  }
+  if (s === 'logged_out') { await openLoginDialog(); return; }
+  if (s === 'logged_in') setWereadMsg('登录状态正常，可以开始搜索', 'is-ok', 4000);
+}
+
+async function onImaTest() {
+  const btn = $('imaTestBtn');
+  const out = $('imaTestResult');
+  out.textContent = '';
+  out.className = 'test-result';
+  hideError($('settingsError'));
+  const clientId = $('imaClientIdInput').value.trim();
+  const apiKey = $('imaApiKeyInput').value.trim();
+  const body = {};
+  if (clientId || apiKey) {
+    if (!clientId || !apiKey) {
+      showError($('settingsError'), '测试连接时请同时填写 IMA Client ID 和 API Key');
+      return;
+    }
+    body.clientId = clientId;
+    body.apiKey = apiKey;
+  } else if (!state.settings.ima || !state.settings.ima.configured) {
+    showError($('settingsError'), '请先填写并保存 IMA Client ID 和 API Key，再测试连接');
+    return;
+  }
+  const prev = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = '测试中…';
+  try {
+    const r = await api('/api/ima/test', { method: 'POST', body: body });
+    const unsaved = !!(clientId && apiKey);
+    out.textContent = (r && r.message ? r.message : '连接成功，IMA 凭证可用') + (unsaved ? '（点「保存」后生效）' : '');
+    out.classList.add('is-ok');
+  } catch (e) {
+    out.textContent = e.message || '连接失败，请检查凭证与网络';
+    out.classList.add('is-error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = prev;
+  }
+}
+
+async function onImaClear() {
+  hideError($('settingsError'));
+  const out = $('imaTestResult');
+  out.textContent = '';
+  out.className = 'test-result';
+  const btn = $('imaClearBtn');
+  btn.disabled = true;
+  try {
+    const r = await api('/api/settings', { method: 'PATCH', body: { imaClientId: '', imaApiKey: '' } });
+    if (r.settings && r.settings.ima) state.settings.ima = r.settings.ima;
+    $('imaClientIdInput').value = '';
+    $('imaApiKeyInput').value = '';
+    renderSettingsStatus();
+    out.textContent = '已清除保存在设置中的 IMA 凭证';
+    out.classList.add('is-ok');
+  } catch (e) {
+    showError($('settingsError'), e.message || '清除失败，请稍后重试');
+  } finally {
+    btn.disabled = false;
   }
 }
 
@@ -985,12 +1212,21 @@ function bindEvents() {
     else { resetImaFolder('', ''); $('imaConfirmBtn').disabled = true; }
   });
   $('imaConfirmBtn').addEventListener('click', onImaConfirm);
+  $('imaOpenSettingsBtn').addEventListener('click', () => {
+    $('imaDialog').close();
+    openSettingsDialog();
+    try { $('imaClientIdInput').scrollIntoView({ block: 'nearest' }); } catch { /* ignore */ }
+    setTimeout(() => { $('imaClientIdInput').focus(); }, 60);
+  });
 
   $('settingsCloseBtn').addEventListener('click', () => $('settingsDialog').close());
   $('settingsCancelBtn').addEventListener('click', () => $('settingsDialog').close());
   $('settingsSaveBtn').addEventListener('click', onSettingsSave);
   $('rootPickBtn').addEventListener('click', onPickFolder);
   $('rootInput').addEventListener('keydown', (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); onSettingsSave(); } });
+  $('settingsWereadBtn').addEventListener('click', onSettingsWereadClick);
+  $('imaTestBtn').addEventListener('click', onImaTest);
+  $('imaClearBtn').addEventListener('click', onImaClear);
 }
 
 async function loadInitial() {
@@ -1001,6 +1237,7 @@ async function loadInitial() {
       exportRoot: st.exportRoot || '',
       lastFormat: st.lastFormat || 'md',
       lastKnowledgeBaseId: st.lastKnowledgeBaseId || '',
+      ima: st.ima || { configured: false, source: 'none', clientIdMasked: '', stored: false },
     };
     state.login = ov.login || state.login;
     $('rootLink').textContent = state.settings.exportRoot || '设置保存目录';

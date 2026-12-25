@@ -20,6 +20,8 @@ function findExecutable() {
   return '';
 }
 
+const DEFAULT_SESSION = 'wechat-mp-fetcher';
+
 export class BrowserClient {
   constructor({ getSession, logger }) {
     this.getSession = getSession;
@@ -46,9 +48,16 @@ export class BrowserClient {
     try { return await fn(); } finally { this.release(); }
   }
 
-  sessionArgs() {
+  sessionName() {
     const s = String(this.getSession() || '').trim();
-    return s ? ['--session', s] : [];
+    return s || DEFAULT_SESSION;
+  }
+
+  sessionArgs() {
+    // 使用独立会话并开启 restore：登录取自该会话自己的持久化状态，
+    // 不会与其他 agent 共用默认会话，也不会在浏览器/守护进程重启后丢失。
+    const s = this.sessionName();
+    return ['--session', s, '--restore=' + s];
   }
 
   runCli(args, timeoutMs) {

@@ -15,7 +15,20 @@ export const DEFAULT_SETTINGS = {
   lastSearchJobId: '',
   lastKnowledgeBaseId: '',
   lastKnowledgeBaseName: '',
+  imaClientId: '',
+  imaApiKey: '',
 };
+
+function validateImaCred(raw, label, max) {
+  if (typeof raw !== 'string') throw new AppError('INVALID_INPUT', 'IMA 凭证格式不正确', 400);
+  const s = raw.trim();
+  if (s.length > max) throw new AppError('INVALID_INPUT', label + '过长', 400);
+  for (const ch of s) {
+    const code = ch.codePointAt(0);
+    if (code < 32 || code === 127) throw new AppError('INVALID_INPUT', label + '包含非法字符', 400);
+  }
+  return s;
+}
 
 export function validateExportRoot(raw) {
   const s = String(raw == null ? '' : raw).trim();
@@ -64,6 +77,8 @@ export class Settings {
       if (typeof raw.lastSearchJobId === 'string') merged.lastSearchJobId = raw.lastSearchJobId;
       if (typeof raw.lastKnowledgeBaseId === 'string') merged.lastKnowledgeBaseId = raw.lastKnowledgeBaseId;
       if (typeof raw.lastKnowledgeBaseName === 'string') merged.lastKnowledgeBaseName = raw.lastKnowledgeBaseName;
+      if (typeof raw.imaClientId === 'string') merged.imaClientId = raw.imaClientId.trim();
+      if (typeof raw.imaApiKey === 'string') merged.imaApiKey = raw.imaApiKey.trim();
       merged.version = 1;
       this.data = merged;
     } catch {
@@ -88,6 +103,16 @@ export class Settings {
     if (patch && patch.lastFormat !== undefined) {
       if (!FORMATS.includes(patch.lastFormat)) throw new AppError('INVALID_INPUT', '下载格式不支持', 400);
       next.lastFormat = patch.lastFormat;
+    }
+    const hasClientId = !!patch && Object.prototype.hasOwnProperty.call(patch, 'imaClientId');
+    const hasApiKey = !!patch && Object.prototype.hasOwnProperty.call(patch, 'imaApiKey');
+    if (hasClientId || hasApiKey) {
+      if (!hasClientId || !hasApiKey) throw new AppError('INVALID_INPUT', '请同时填写 IMA Client ID 和 API Key', 400);
+      const clientId = validateImaCred(patch.imaClientId, 'Client ID', 200);
+      const apiKey = validateImaCred(patch.imaApiKey, 'API Key', 500);
+      if (!!clientId !== !!apiKey) throw new AppError('INVALID_INPUT', '请同时填写 IMA Client ID 和 API Key', 400);
+      next.imaClientId = clientId;
+      next.imaApiKey = apiKey;
     }
     this.data = next;
     this.save();

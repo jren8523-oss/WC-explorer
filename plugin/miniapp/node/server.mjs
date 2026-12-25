@@ -7,7 +7,7 @@ import { Settings, FORMATS } from './lib/settings.mjs';
 import { JobStore } from './lib/store.mjs';
 import { BrowserClient } from './lib/ab.mjs';
 import { WereadClient } from './lib/weread.mjs';
-import { ImaClient, imaConfigured } from './lib/ima.mjs';
+import { ImaClient, imaCredStatus } from './lib/ima.mjs';
 import { Worker } from './lib/worker.mjs';
 import { pickFolder } from './lib/folder-picker.mjs';
 
@@ -48,11 +48,18 @@ function publicJob(job) {
 }
 
 function publicSettings(s) {
+  const ima = imaCredStatus({ clientId: s.imaClientId || '', apiKey: s.imaApiKey || '' });
   return {
     exportRoot: s.exportRoot,
     lastFormat: s.lastFormat,
     lastKnowledgeBaseId: s.lastKnowledgeBaseId || '',
     lastKnowledgeBaseName: s.lastKnowledgeBaseName || '',
+    ima: {
+      configured: ima.configured,
+      source: ima.source,
+      clientIdMasked: ima.clientIdMasked,
+      stored: !!(s.imaClientId && s.imaApiKey),
+    },
   };
 }
 
@@ -73,7 +80,11 @@ export async function start(context) {
 
   const ab = new BrowserClient({ getSession: () => settings.get().session || '', logger });
   const weread = new WereadClient({ ab, logger });
-  const ima = new ImaClient({ logger });
+  const getSettingsCreds = () => {
+    const s = settings.get();
+    return { clientId: s.imaClientId || '', apiKey: s.imaApiKey || '' };
+  };
+  const ima = new ImaClient({ logger, getSettingsCreds });
   const worker = new Worker({ store, settings, weread, ima, logger });
 
   const staticBodies = {};
@@ -190,10 +201,11 @@ export async function start(context) {
         const queued = running ? null : (store.list().filter((j) => j.status === 'queued').sort((a, b) => a.createdAt - b.createdAt)[0] || null);
         const active = running || queued;
         const lastJob = s.lastSearchJobId ? store.get(s.lastSearchJobId) : null;
+        const pubSettings = publicSettings(s);
         sendJson(res, 200, {
           login: weread.getLoginSnapshot(),
-          ima: { configured: imaConfigured() },
-          settings: { exportRoot: s.exportRoot, lastFormat: s.lastFormat, lastKnowledgeBaseId: s.lastKnowledgeBaseId || '' },
+          ima: pubSettings.ima,
+          settings: pubSettings,
           lastSearchJobId: lastJob && lastJob.status === 'done' ? lastJob.id : '',
           activeJob: active ? publicJob(active) : null,
         });
@@ -252,6 +264,22 @@ export async function start(context) {
         const job = store.create('download', { searchJobId: searchJob.id, format, keyword: label, mode: searchJob.params.mode || 'keyword', docIds: selected.map((x) => x.docId) }, selected);
         worker.kick();
         sendJson(res, 202, { jobId: job.id });
+        return;
+      }
+
+      if (seg[1] === 'ima' && seg[2] === 'test' && seg.length === 3 && method === 'POST') {
+        const body = await readBody(req);
+        const clientId = typeof body.clientId === 'string' ? body.clientId.trim() : '';
+        const apiKey = typeof body.apiKey === 'string' ? body.apiKey.trim() : '';
+        if (clientId || apiKey) {
+          if (!clientId || !apiKey) throw new AppError('INVALID_INPUT', '请同时填写 IMA Client ID 和 API Key', 400);
+          if (clientId.length > 200 || apiKey.length > 500 || /[\u0000-\u001f\u007f]/.test(clientId + apiKey)) {
+            throw new AppError('INVALID_INPUT', 'IMA 凭证格式不正确', 400);
+          }
+        }
+        const override = clientId && apiKey ? { clientId, apiKey } : null;
+        await ima.testConnection(override);
+        sendJson(res, 200, { ok: true, message: '连接成功，IMA 凭证可用' });
         return;
       }
 
@@ -382,8 +410,11 @@ export async function start(context) {
           const patch = {};
           if (Object.prototype.hasOwnProperty.call(body, 'exportRoot')) patch.exportRoot = body.exportRoot;
           if (Object.prototype.hasOwnProperty.call(body, 'lastFormat')) patch.lastFormat = body.lastFormat;
+          if (Object.prototype.hasOwnProperty.call(body, 'imaClientId')) patch.imaClientId = body.imaClientId;
+          if (Object.prototype.hasOwnProperty.call(body, 'imaApiKey')) patch.imaApiKey = body.imaApiKey;
           if (!Object.keys(patch).length) throw new AppError('INVALID_INPUT', '没有可保存的修改', 400);
           const updated = settings.update(patch);
+          if (patch.imaClientId !== undefined || patch.imaApiKey !== undefined) ima.clearCache();
           sendJson(res, 200, { settings: publicSettings(updated) });
           return;
         }

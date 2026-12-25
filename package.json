@@ -15,7 +15,8 @@
     "url": "https://github.com/jren8523-oss/wechat-mp-fetcher/issues"
   },
   "scripts": {
-    "start": "node start.mjs"
+    "start": "node start.mjs",
+    "release:zip": "node scripts/build-release.mjs"
   },
   "engines": {
     "node": ">=18"
