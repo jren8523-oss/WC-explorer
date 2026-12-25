@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "name": "wechat-mp-fetcher",
+  "displayName": "公众号搜索下载",
+  "version": "1.0.0",
+  "description": "输入关键词查询微信公众号文章，勾选后按所选格式下载到本地，或导入到选定的 IMA 知识库。",
+  "author": "jren8523-oss",
+  "icon": "icon.png",
+  "category": "Other",
+  "exampleQueries": [
+    "帮我搜一下最近关于人工智能的公众号文章并下载",
+    "查一下公众号文章并导入 IMA 知识库"
+  ],
+  "apps": [],
+  "mcpServers": [],
+  "skills": []
+}

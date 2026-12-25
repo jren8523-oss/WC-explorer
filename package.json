@@ -1,0 +1,23 @@
+{
+  "name": "wechat-mp-fetcher",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local app to search WeChat official-account articles via WeRead, download them as Markdown/TXT/HTML/JSON, or import them to IMA",
+  "type": "module",
+  "license": "MIT",
+  "author": "jren8523-oss",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jren8523-oss/wechat-mp-fetcher.git"
+  },
+  "homepage": "https://github.com/jren8523-oss/wechat-mp-fetcher#readme",
+  "bugs": {
+    "url": "https://github.com/jren8523-oss/wechat-mp-fetcher/issues"
+  },
+  "scripts": {
+    "start": "node start.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

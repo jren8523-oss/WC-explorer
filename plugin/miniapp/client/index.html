@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>公众号搜索下载</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <h1>公众号搜索下载</h1>
+      <div class="topbar-right">
+        <button id="loginBadge" type="button" class="badge is-unknown" aria-live="polite">检查登录中…</button>
+        <button id="settingsBtn" type="button" class="ghost-btn">设置</button>
+      </div>
+    </header>
+
+    <main>
+      <section class="search-section" aria-label="搜索文章">
+        <div class="mode-tabs" role="tablist" aria-label="搜索模式">
+          <button type="button" class="mode-tab is-active" id="modeKeyword" role="tab" aria-selected="true" data-mode="keyword">关键词搜索</button>
+          <button type="button" class="mode-tab" id="modeAccount" role="tab" aria-selected="false" data-mode="account">公众号全部文章</button>
+        </div>
+        <form id="searchForm" class="search-form" autocomplete="off">
+          <label class="sr-only" for="keywordInput" id="keywordLabel">关键词</label>
+          <input id="keywordInput" name="keyword" type="search" maxlength="600" placeholder="输入关键词，如：人工智能" spellcheck="false">
+          <button id="searchBtn" type="submit" class="primary">查询</button>
+        </form>
+        <p id="searchHint" class="search-hint">按关键词搜索全站公众号文章</p>
+        <p id="searchError" class="form-error" role="alert" hidden></p>
+      </section>
+
+      <section id="jobSection" class="card job-card" aria-label="任务进度" hidden>
+        <div class="job-head">
+          <span id="jobTitle" class="job-title"></span>
+          <button id="jobCancelBtn" type="button" class="link-btn" hidden>取消</button>
+        </div>
+        <div class="progress" id="jobProgress" role="progressbar" aria-label="任务进度" aria-valuemin="0" aria-valuemax="100">
+          <div class="progress-fill" id="jobProgressFill"></div>
+        </div>
+        <p id="jobLine" class="job-line" aria-live="polite"></p>
+        <div id="jobResult" class="job-result" hidden>
+          <p id="jobResultText"></p>
+          <div class="row-actions">
+            <button id="openFolderBtn" type="button" class="secondary" hidden>打开文件夹</button>
+            <button id="retryBtn" type="button" class="secondary" hidden>重试</button>
+            <button id="retryFailedBtn" type="button" class="secondary" hidden>重试失败项</button>
+          </div>
+        </div>
+        <details id="failureDetails" class="failures" hidden>
+          <summary id="failureSummary"></summary>
+          <ul id="failureList"></ul>
+        </details>
+      </section>
+      <p id="actionError" class="form-error action-error" role="alert" hidden></p>
+
+      <section id="resultSection" class="section" aria-label="搜索结果" hidden>
+        <div class="result-head">
+          <p id="resultSummary" class="result-summary"></p>
+          <div class="toolbar" role="group" aria-label="结果操作">
+            <label class="check-label" for="selectAll"><input type="checkbox" id="selectAll"> 全选</label>
+            <span id="selectedCount" class="muted">已选 0 篇</span>
+            <label class="fmt-label" for="formatSelect">下载格式</label>
+            <select id="formatSelect" aria-label="下载格式">
+              <option value="md">Markdown (.md)</option>
+              <option value="txt">纯文本 (.txt)</option>
+              <option value="html">HTML (.html)</option>
+              <option value="json">JSON (.json)</option>
+            </select>
+            <button id="downloadBtn" type="button" class="primary" disabled>下载所选</button>
+            <button id="imaBtn" type="button" class="secondary" disabled>导入 IMA</button>
+            <button id="moreBtn" type="button" class="secondary" hidden>下一页（更早文章）</button>
+          </div>
+        </div>
+        <div id="resultEmpty" class="empty" hidden>没有找到相关文章</div>
+        <div class="table-wrap" id="tableWrap" hidden>
+          <table class="results">
+            <thead>
+              <tr>
+                <th scope="col" class="col-check"><span class="sr-only">选择</span></th>
+                <th scope="col">标题</th>
+                <th scope="col" class="col-src">公众号</th>
+                <th scope="col" class="col-date">日期</th>
+              </tr>
+            </thead>
+            <tbody id="resultBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="expiredNotice" class="empty" aria-label="提示" hidden>上次查询结果已过期，请重新查询。</section>
+    </main>
+
+    <footer class="foot">
+      <span>保存到 <button id="rootLink" type="button" class="link-btn">下载目录</button></span>
+      <span class="sep">·</span>
+      <span>搜索由微信读书提供</span>
+    </footer>
+  </div>
+
+  <dialog id="loginDialog" class="modal" aria-labelledby="loginTitle">
+    <div class="modal-head">
+      <h2 id="loginTitle">登录微信读书</h2>
+      <button id="loginCloseBtn" type="button" class="icon-btn" aria-label="关闭">✕</button>
+    </div>
+    <div class="qr-wrap">
+      <img id="qrImg" alt="微信读书登录二维码" width="200" height="200" hidden>
+      <div id="qrLoading" class="qr-loading">正在获取二维码…</div>
+    </div>
+    <p id="loginHint" class="login-hint" role="status" aria-live="polite">请用微信扫一扫，并在手机上确认登录</p>
+    <p id="loginError" class="form-error" role="alert" hidden></p>
+    <div class="modal-actions">
+      <button id="qrRefreshBtn" type="button" class="secondary">刷新二维码</button>
+      <button id="loginDoneBtn" type="button" class="secondary">关闭</button>
+    </div>
+  </dialog>
+
+  <dialog id="imaDialog" class="modal" aria-labelledby="imaTitle">
+    <div class="modal-head">
+      <h2 id="imaTitle">导入到 IMA 知识库</h2>
+      <button id="imaCloseBtn" type="button" class="icon-btn" aria-label="关闭">✕</button>
+    </div>
+    <p id="imaDesc" class="modal-desc">已选 0 篇文章，将按原文链接导入到所选知识库。</p>
+    <label class="field-label" for="imaKbSelect">选择知识库</label>
+    <select id="imaKbSelect" disabled><option value="">正在加载知识库…</option></select>
+    <label class="field-label" id="imaFolderLabel">导入位置</label>
+    <div class="folder-box">
+      <div id="imaFolderPath" class="folder-path" aria-live="polite"></div>
+      <div id="imaFolderList" class="folder-list" role="group" aria-labelledby="imaFolderLabel"></div>
+    </div>
+    <p id="imaFolderHint" class="modal-desc">选择知识库后，可进入其内部文件夹作为导入位置。</p>
+    <p id="imaError" class="form-error" role="alert" hidden></p>
+    <div class="modal-actions">
+      <button id="imaReloadBtn" type="button" class="link-btn">刷新列表</button>
+      <span class="spacer"></span>
+      <button id="imaCancelBtn" type="button" class="secondary">取消</button>
+      <button id="imaConfirmBtn" type="button" class="primary" disabled>导入</button>
+    </div>
+  </dialog>
+
+  <dialog id="settingsDialog" class="modal" aria-labelledby="settingsTitle">
+    <div class="modal-head">
+      <h2 id="settingsTitle">设置</h2>
+      <button id="settingsCloseBtn" type="button" class="icon-btn" aria-label="关闭">✕</button>
+    </div>
+    <label class="field-label" for="rootInput">下载保存目录</label>
+    <div class="path-row">
+      <input id="rootInput" type="text" spellcheck="false" autocomplete="off">
+      <button id="rootPickBtn" type="button" class="secondary">选择文件夹…</button>
+    </div>
+    <p class="modal-desc">默认保存到「下载/公众号文章」，可在此修改；每次下载会在其中新建「关键词_时间」或「公众号名_时间」文件夹。</p>
+    <p id="settingsError" class="form-error" role="alert" hidden></p>
+    <div class="modal-actions">
+      <button id="settingsCancelBtn" type="button" class="secondary">取消</button>
+      <button id="settingsSaveBtn" type="button" class="primary">保存</button>
+    </div>
+  </dialog>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

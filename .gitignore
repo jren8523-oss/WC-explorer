@@ -1,0 +1,21 @@
+# Dependencies
+node_modules/
+
+# Local run data / settings / job history (never commit)
+personal-data/
+data/
+*.log
+.env
+.env.*
+
+# Local-only notes and archived material (not part of the public project)
+archive/
+docs/
+整理说明.md
+
+# Editor / OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
